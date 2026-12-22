@@ -1,10 +1,4 @@
-<?php
-/**
- * Configuración de Base de Datos y Cifrado HIPAA Compliant
- * Plataforma SecureBlood
- */
-
-<?php
+﻿<?php
 /**
  * Configuracion de Base de Datos y Cifrado HIPAA Compliant
  * Plataforma SecureBlood
