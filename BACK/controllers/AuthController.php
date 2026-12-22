@@ -10,10 +10,10 @@ require_once "../config/seguridad.php";   // incluye mail.php
 require_once "../models/User.php";
 require_once "../middleware/auth.php";    // Incluyo auth para tener acceso a notificarAdmins()
 
-// URL Base dinámica alineada a la publicación en ngrok
+// URL Base dinÃ¡mica alineada a la publicaciÃ³n en ngrok
 $baseURL = defined('APP_URL') && APP_URL !== '' 
     ? APP_URL 
-    : 'https://musty-faceless-wise.ngrok-free.dev/banco_sangre/BACK/public';
+    : 'https://secureblood-v2-inventarios-production.up.railway.app/BACK/public';
 
 // Llave secreta para cookies, consumida desde variables de entorno o constante
 $secretKey = $_ENV['SECRET_KEY'] ?? (defined('SECRET_KEY') ? SECRET_KEY : 'DEFAULT_FALLBACK_KEY_REPLACE_ME');
@@ -49,7 +49,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     }
 
     // =========================
-    // LOGIN (con verificación reCAPTCHA, 2FA e Inmunidad de 30 días)
+    // LOGIN (con verificaciÃ³n reCAPTCHA, 2FA e Inmunidad de 30 dÃ­as)
     // =========================
     if (isset($_POST['action']) && $_POST['action'] === 'login') {
 
@@ -114,18 +114,18 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $clave = strtolower($correoIn);
 
         try {
-            // 1) ¿Está bloqueado actualmente?
+            // 1) Â¿EstÃ¡ bloqueado actualmente?
             $resta = sg_bloqueo_restante($db, $clave);
             if ($resta > 0) {
                 $min = (int)ceil($resta / 60);
                 
-                sg_registrar_bitacora($db, $correoIn, 'LOGIN_DENEGADO', "Intento de acceso mientras la cuenta está bloqueada");
+                sg_registrar_bitacora($db, $correoIn, 'LOGIN_DENEGADO', "Intento de acceso mientras la cuenta estÃ¡ bloqueada");
                 
-                volverLogin("Tu acceso está bloqueado temporalmente por intentos fallidos. "
-                          . "Intenta de nuevo en $min minuto(s) o cambia tu contraseña con «¿Olvidaste tu contraseña?».");
+                volverLogin("Tu acceso estÃ¡ bloqueado temporalmente por intentos fallidos. "
+                          . "Intenta de nuevo en $min minuto(s) o cambia tu contraseÃ±a con Â«Â¿Olvidaste tu contraseÃ±a?Â».");
             }
 
-            // 2) Intentar iniciar sesión
+            // 2) Intentar iniciar sesiÃ³n
             $user = $userModel->login($correoIn, $passIn);
 
             if ($user) {
@@ -137,14 +137,14 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 $user['rol']     = $rolBD;
                 $user['permiso'] = $rolBD;
 
-                // VERIFICAR DISPOSITIVO DE CONFIANZA (30 DÍAS)
+                // VERIFICAR DISPOSITIVO DE CONFIANZA (30 DÃAS)
                 $cookieName = '2fa_trusted_' . md5($user['id']);
                 $hasTrustedCookie = isset($_COOKIE[$cookieName]) && $_COOKIE[$cookieName] === hash('sha256', $user['id'] . $secretKey);
 
                 if ($hasTrustedCookie) {
                     $_SESSION['user'] = $user;
 
-                    sg_registrar_bitacora($db, $correoIn, 'LOGIN_EXITO', 'Inicio de sesión exitoso (Dispositivo recordado por 30 días)', $user['id'], $user['rol']);
+                    sg_registrar_bitacora($db, $correoIn, 'LOGIN_EXITO', 'Inicio de sesiÃ³n exitoso (Dispositivo recordado por 30 dÃ­as)', $user['id'], $user['rol']);
 
                     $fechaUltimoCambio = new DateTime($user['password_updated_at'] ?? $user['created_at'] ?? 'now');
                     $hoy = new DateTime();
@@ -179,18 +179,18 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     if (function_exists('plantillaCorreo2FA')) {
                         [$htmlMsg, $textoMsg] = plantillaCorreo2FA($nombreUser, $codigoOtp, 10);
                     } else {
-                        $htmlMsg = "<h2>Código de Verificación</h2><p>Tu código es: <b>$codigoOtp</b></p>";
-                        $textoMsg = "Tu código es: $codigoOtp";
+                        $htmlMsg = "<h2>CÃ³digo de VerificaciÃ³n</h2><p>Tu cÃ³digo es: <b>$codigoOtp</b></p>";
+                        $textoMsg = "Tu cÃ³digo es: $codigoOtp";
                     }
-                    enviarCorreo($user['correo'], "Tu código de verificación - Banco de Sangre", $htmlMsg, $textoMsg);
+                    enviarCorreo($user['correo'], "Tu cÃ³digo de verificaciÃ³n - Banco de Sangre", $htmlMsg, $textoMsg);
                 }
 
                 if (!empty($user['telefono'])) {
                     require_once __DIR__ . '/../config/whatsapp_bot.php';
                     if (function_exists('enviarWhatsAppAutomatico')) {
-                        $mensajeWa = "*BANCO DE SANGRE - VERIFICACIÓN 2FA*\n\n"
-                                   . "Hola *" . trim($user['nombre']) . "*, tu código de acceso para iniciar sesión es: *" . $codigoOtp . "*\n\n"
-                                   . "Válido durante 10 minutos.";
+                        $mensajeWa = "*BANCO DE SANGRE - VERIFICACIÃ“N 2FA*\n\n"
+                                   . "Hola *" . trim($user['nombre']) . "*, tu cÃ³digo de acceso para iniciar sesiÃ³n es: *" . $codigoOtp . "*\n\n"
+                                   . "VÃ¡lido durante 10 minutos.";
                         enviarWhatsAppAutomatico($user['telefono'], $mensajeWa, null, true);
                     }
                 }
@@ -199,7 +199,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 exit;
             }
 
-            // 3) Contraseña incorrecta
+            // 3) ContraseÃ±a incorrecta
             $r = sg_registrar_fallo($db, $clave);
 
             if ($r['quedan'] <= 1 || $r['recien']) { 
@@ -216,7 +216,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
                     if (function_exists('correoAlertaSeguridad')) {
                         [$htmlAlerta, $textoAlerta] = correoAlertaSeguridad($datosU['nombre'], $ipUser, $navegadorUser, $fechaTexto);
-                        enviarCorreo($datosU['correo'], "Alerta de seguridad crítica", $htmlAlerta, $textoAlerta);
+                        enviarCorreo($datosU['correo'], "Alerta de seguridad crÃ­tica", $htmlAlerta, $textoAlerta);
                     }
 
                     if (!empty($datosU['telefono'])) {
@@ -224,12 +224,12 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                         if (function_exists('enviarWhatsAppAutomatico')) {
                             $urlRecuperar = "$baseURL/olvide_password.php";
                             
-                            $mensajeWa = "*ALERTA CRÍTICA DE SEGURIDAD - SECUREBLOOD*\n\n"
-                                       . "Hola *" . trim($datosU['nombre']) . "*, el sistema evitó un intento de acceso sospechoso a tu cuenta.\n\n"
+                            $mensajeWa = "*ALERTA CRÃTICA DE SEGURIDAD - SECUREBLOOD*\n\n"
+                                       . "Hola *" . trim($datosU['nombre']) . "*, el sistema evitÃ³ un intento de acceso sospechoso a tu cuenta.\n\n"
                                        . "*Dispositivo:* " . $navegadorUser . "\n"
                                        . "*IP:* " . $ipUser . "\n"
                                        . "*Fecha:* " . $fechaTexto . "\n\n"
-                                       . "Si no fuiste tú, te recomendamos cambiar tu contraseña de inmediato ingresando aquí:\n"
+                                       . "Si no fuiste tÃº, te recomendamos cambiar tu contraseÃ±a de inmediato ingresando aquÃ­:\n"
                                        . $urlRecuperar;
                                 
                             enviarWhatsAppAutomatico($datosU['telefono'], $mensajeWa, null, true);
@@ -239,21 +239,21 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             }
 
             if ($r['recien']) {
-                sg_registrar_bitacora($db, $correoIn, 'BLOQUEO', 'Cuenta bloqueada por superar el máximo de intentos permitidos');
+                sg_registrar_bitacora($db, $correoIn, 'BLOQUEO', 'Cuenta bloqueada por superar el mÃ¡ximo de intentos permitidos');
                 try {
                     sg_enviar_recuperacion($db, $clave, 'bloqueo');
                 } catch (Throwable $e) {
                     error_log('[AUTH] No se pudo enviar correo: ' . $e->getMessage());
                 }
                 
-                // --- INYECCIÓN DE LA ALERTA PARA ADMINISTRADORES ---
+                // --- INYECCIÃ“N DE LA ALERTA PARA ADMINISTRADORES ---
                 if (function_exists('notificarAdmins')) {
                     notificarAdmins(
                         $db, 
                         'seguridad', 
                         'alta', 
                         'Bloqueo de Cuenta', 
-                        "La cuenta vinculada al correo {$correoIn} fue bloqueada tras múltiples intentos fallidos de inicio de sesión.",
+                        "La cuenta vinculada al correo {$correoIn} fue bloqueada tras mÃºltiples intentos fallidos de inicio de sesiÃ³n.",
                         'admin/usuarios.php' 
                     );
                 }
@@ -261,29 +261,29 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 // Activo el flag para que login.php muestre tu interfaz de cuenta bloqueada
                 $_SESSION['bloqueado'] = true;
 
-                volverLogin("Superaste los " . LOGIN_MAX_INTENTOS . " intentos permitidos. Por seguridad no podrás iniciar sesión durante "
+                volverLogin("Superaste los " . LOGIN_MAX_INTENTOS . " intentos permitidos. Por seguridad no podrÃ¡s iniciar sesiÃ³n durante "
                           . LOGIN_BLOQUEO_MIN . " minutos. Te enviamos correos de seguridad al respecto.");
             }
 
             if ($r['bloqueado']) {
                 $min = (int)ceil($r['segundos'] / 60);
-                volverLogin("Tu acceso está bloqueado temporalmente. Intenta de nuevo en $min minuto(s).");
+                volverLogin("Tu acceso estÃ¡ bloqueado temporalmente. Intenta de nuevo en $min minuto(s).");
             }
 
             $q = $r['quedan'];
-            sg_registrar_bitacora($db, $correoIn, 'LOGIN_FALLIDO', "Contraseña incorrecta. Quedan $q intentos");
+            sg_registrar_bitacora($db, $correoIn, 'LOGIN_FALLIDO', "ContraseÃ±a incorrecta. Quedan $q intentos");
             
-            volverLogin("Correo o contraseña incorrectos. Te quedan $q intento(s) antes de que se bloquee el acceso.");
+            volverLogin("Correo o contraseÃ±a incorrectos. Te quedan $q intento(s) antes de que se bloquee el acceso.");
 
         } catch (Throwable $e) {
             error_log('[AUTH] Error en login: ' . $e->getMessage());
-            volverLogin("Ocurrió un error al iniciar sesión. Intenta de nuevo.");
+            volverLogin("OcurriÃ³ un error al iniciar sesiÃ³n. Intenta de nuevo.");
         }
 
     }
 
     // =========================
-    // VERIFICACIÓN CÓDIGO 2FA
+    // VERIFICACIÃ“N CÃ“DIGO 2FA
     // =========================
     if (isset($_POST['action']) && $_POST['action'] === 'verify_2fa') {
         if (!isset($_SESSION['2fa_pending_user'])) {
@@ -293,7 +293,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $codeEntered = trim($_POST['code'] ?? '');
 
         if (time() > ($_SESSION['2fa_expires'] ?? 0)) {
-            $_SESSION['error_2fa'] = "El código ha expirado. Por favor solicita uno nuevo.";
+            $_SESSION['error_2fa'] = "El cÃ³digo ha expirado. Por favor solicita uno nuevo.";
             header("Location: $baseURL/verificar_2fa.php");
             exit;
         }
@@ -310,7 +310,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
             unset($_SESSION['2fa_pending_user'], $_SESSION['2fa_code'], $_SESSION['2fa_expires']);
 
-            sg_registrar_bitacora($db, $user['correo'], 'LOGIN_2FA_EXITO', 'Inicio de sesión exitoso completando verificación 2FA', $user['id'], $user['rol']);
+            sg_registrar_bitacora($db, $user['correo'], 'LOGIN_2FA_EXITO', 'Inicio de sesiÃ³n exitoso completando verificaciÃ³n 2FA', $user['id'], $user['rol']);
 
             $fechaUltimoCambio = new DateTime($user['password_updated_at'] ?? $user['created_at'] ?? 'now');
             $hoy = new DateTime();
@@ -335,14 +335,14 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             }
             exit;
         } else {
-            $_SESSION['error_2fa'] = "Código de verificación incorrecto. Intenta de nuevo.";
+            $_SESSION['error_2fa'] = "CÃ³digo de verificaciÃ³n incorrecto. Intenta de nuevo.";
             header("Location: $baseURL/verificar_2fa.php");
             exit;
         }
     }
 
     // =========================
-    // REENVIAR CÓDIGO 2FA
+    // REENVIAR CÃ“DIGO 2FA
     // =========================
     if (isset($_POST['action']) && $_POST['action'] === 'resend_2fa') {
         if (isset($_SESSION['2fa_pending_user'])) {
@@ -356,23 +356,23 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 if (function_exists('plantillaCorreo2FA')) {
                     [$htmlMsg, $textoMsg] = plantillaCorreo2FA($nombreUser, $codigoOtp, 10);
                 } else {
-                    $htmlMsg = "<h2>Código de Verificación</h2><p>Tu código es: <b>$codigoOtp</b></p>";
-                    $textoMsg = "Tu código es: $codigoOtp";
+                    $htmlMsg = "<h2>CÃ³digo de VerificaciÃ³n</h2><p>Tu cÃ³digo es: <b>$codigoOtp</b></p>";
+                    $textoMsg = "Tu cÃ³digo es: $codigoOtp";
                 }
-                enviarCorreo($user['correo'], "Tu código de verificación - Banco de Sangre", $htmlMsg, $textoMsg);
+                enviarCorreo($user['correo'], "Tu cÃ³digo de verificaciÃ³n - Banco de Sangre", $htmlMsg, $textoMsg);
             }
 
             if (!empty($user['telefono'])) {
                 require_once __DIR__ . '/../config/whatsapp_bot.php';
                 if (function_exists('enviarWhatsAppAutomatico')) {
-                    $mensajeWa = "*BANCO DE SANGRE - NUEVO CÓDIGO 2FA*\n\n"
-                               . "Hola *" . trim($user['nombre']) . "*, tu nuevo código de acceso es: *" . $codigoOtp . "*\n\n"
-                               . "Válido durante 10 minutos.";
+                    $mensajeWa = "*BANCO DE SANGRE - NUEVO CÃ“DIGO 2FA*\n\n"
+                               . "Hola *" . trim($user['nombre']) . "*, tu nuevo cÃ³digo de acceso es: *" . $codigoOtp . "*\n\n"
+                               . "VÃ¡lido durante 10 minutos.";
                     enviarWhatsAppAutomatico($user['telefono'], $mensajeWa, null, true);
                 }
             }
 
-            $_SESSION['error_2fa'] = "Se ha enviado un nuevo código a tu correo y/o WhatsApp.";
+            $_SESSION['error_2fa'] = "Se ha enviado un nuevo cÃ³digo a tu correo y/o WhatsApp.";
         }
         header("Location: $baseURL/verificar_2fa.php");
         exit;

@@ -1,6 +1,6 @@
 <?php
 /* =====================================================================
-   config/mail.php  -  Envío de correos con PHPMailer
+   config/mail.php  -  EnvÃ­o de correos con PHPMailer
    ===================================================================== */
 
 foreach (['mail.local.php', 'mail_local.php'] as $f_local) {
@@ -29,8 +29,8 @@ if (!defined('MAIL_DE_NOMBRE')) define('MAIL_DE_NOMBRE', mail_env('MAIL_DE_NOMBR
 if (!defined('MAIL_SSL_VERIFICAR')) define('MAIL_SSL_VERIFICAR', mail_env('MAIL_SSL_VERIFICAR', '1') !== '0');
 if (!defined('MAIL_DEBUG'))         define('MAIL_DEBUG',         mail_env('MAIL_DEBUG', '0') === '1');
 
-/* URL pública alineada con el VirtualHost y la subcarpeta banco_sangre */
-if (!defined('APP_URL')) define('APP_URL', 'https://musty-faceless-wise.ngrok-free.dev/banco_sangre/BACK/public');
+/* URL pÃºblica alineada con el VirtualHost y la subcarpeta banco_sangre */
+if (!defined('APP_URL')) define('APP_URL', 'https://secureblood-v2-inventarios-production.up.railway.app/BACK/public');
 
 function mail_cargar_phpmailer()
 {
@@ -63,7 +63,7 @@ function enviarCorreo($para, $asunto, $html, $texto = '')
         $linea = "==== " . date('Y-m-d H:i:s') . " | Para: $para | Asunto: $asunto ====\n"
                . ($texto ?: strip_tags($html)) . "\n\n";
         @file_put_contents($dir . '/correos.log', $linea, FILE_APPEND);
-        return [true, 'MODO LOG: el correo NO se envió, quedó en storage/correos.log'];
+        return [true, 'MODO LOG: el correo NO se enviÃ³, quedÃ³ en storage/correos.log'];
     }
 
     if (MAIL_HOST === '') {
@@ -74,11 +74,11 @@ function enviarCorreo($para, $asunto, $html, $texto = '')
     }
 
     if (!mail_cargar_phpmailer()) {
-        return [false, 'PHPMailer no está instalado.'];
+        return [false, 'PHPMailer no estÃ¡ instalado.'];
     }
 
     if (!filter_var($para, FILTER_VALIDATE_EMAIL)) {
-        return [false, 'El correo destino no es válido.'];
+        return [false, 'El correo destino no es vÃ¡lido.'];
     }
 
     try {
@@ -130,7 +130,7 @@ function enviarCorreo($para, $asunto, $html, $texto = '')
         $m->send();
         return [true, ''];
     } catch (\Throwable $e) {
-        error_log('[MAIL] Falló el envío a ' . $para . ': ' . $e->getMessage());
+        error_log('[MAIL] FallÃ³ el envÃ­o a ' . $para . ': ' . $e->getMessage());
         return [false, $e->getMessage()];
     }
 }
@@ -143,12 +143,12 @@ function correoCodigoVerificacion($nombre, $codigo, $minutos)
           . '<div style="background:#c1121f;background:linear-gradient(120deg,#8f0d1f,#c1121f);color:#ffffff;padding:26px 30px;font-size:20px;font-weight:700">Banco de Sangre</div>'
           . '<div style="padding:30px;color:#2b2d42">'
           . '<p style="font-size:16px;margin:0 0 14px">Hola ' . $n . ',</p>'
-          . '<p style="font-size:15px;margin:0 0 20px;color:#555">Usa este código para verificar tu correo y terminar tu registro:</p>'
+          . '<p style="font-size:15px;margin:0 0 20px;color:#555">Usa este cÃ³digo para verificar tu correo y terminar tu registro:</p>'
           . '<div style="text-align:center;font-size:36px;font-weight:700;letter-spacing:10px;color:#c1121f;background:#fdecee;border-radius:12px;padding:18px 0;margin:0 0 20px">' . htmlspecialchars((string)$codigo) . '</div>'
-          . '<p style="font-size:14px;color:#555;margin:0 0 8px">El código vence en <b>' . (int)$minutos . ' minutos</b>.</p>'
-          . '<p style="font-size:13px;color:#8a8d99;margin:0">Si no solicitaste este registro, ignora este mensaje: nadie podrá crear una cuenta con tu correo sin este código.</p>'
+          . '<p style="font-size:14px;color:#555;margin:0 0 8px">El cÃ³digo vence en <b>' . (int)$minutos . ' minutos</b>.</p>'
+          . '<p style="font-size:13px;color:#8a8d99;margin:0">Si no solicitaste este registro, ignora este mensaje: nadie podrÃ¡ crear una cuenta con tu correo sin este cÃ³digo.</p>'
           . '</div></div></div>';
-    $texto = "Hola $nombre,\n\nTu código de verificación es: $codigo\nVence en $minutos minutos.\n\nSi no solicitaste este registro, ignora este mensaje.";
+    $texto = "Hola $nombre,\n\nTu cÃ³digo de verificaciÃ³n es: $codigo\nVence en $minutos minutos.\n\nSi no solicitaste este registro, ignora este mensaje.";
     return [$html, $texto];
 }
 
@@ -160,12 +160,12 @@ function plantillaCorreo2FA($nombre, $codigo, $minutos = 10)
           . '<div style="background:#c1121f;background:linear-gradient(120deg,#8f0d1f,#c1121f);color:#ffffff;padding:26px 30px;font-size:20px;font-weight:700">Banco de Sangre</div>'
           . '<div style="padding:30px;color:#2b2d42">'
           . '<p style="font-size:16px;margin:0 0 14px">Hola ' . $n . ',</p>'
-          . '<p style="font-size:15px;margin:0 0 20px;color:#555">Usa este código para verificar tu identidad e iniciar sesión en tu cuenta:</p>'
+          . '<p style="font-size:15px;margin:0 0 20px;color:#555">Usa este cÃ³digo para verificar tu identidad e iniciar sesiÃ³n en tu cuenta:</p>'
           . '<div style="text-align:center;font-size:36px;font-weight:700;letter-spacing:10px;color:#c1121f;background:#fdecee;border-radius:12px;padding:18px 0;margin:0 0 20px">' . htmlspecialchars((string)$codigo) . '</div>'
-          . '<p style="font-size:14px;color:#555;margin:0 0 8px">El código vence en <b>' . (int)$minutos . ' minutos</b>.</p>'
-          . '<p style="font-size:13px;color:#8a8d99;margin:0">Si no solicitaste este inicio de sesión, te recomendamos cambiar tu contraseña de inmediato. Nadie podrá ingresar sin este código.</p>'
+          . '<p style="font-size:14px;color:#555;margin:0 0 8px">El cÃ³digo vence en <b>' . (int)$minutos . ' minutos</b>.</p>'
+          . '<p style="font-size:13px;color:#8a8d99;margin:0">Si no solicitaste este inicio de sesiÃ³n, te recomendamos cambiar tu contraseÃ±a de inmediato. Nadie podrÃ¡ ingresar sin este cÃ³digo.</p>'
           . '</div></div></div>';
-    $texto = "Hola $nombre,\n\nTu código de verificación para iniciar sesión en Banco de Sangre es: $codigo\n\nEl código vence en $minutos minutos.";
+    $texto = "Hola $nombre,\n\nTu cÃ³digo de verificaciÃ³n para iniciar sesiÃ³n en Banco de Sangre es: $codigo\n\nEl cÃ³digo vence en $minutos minutos.";
     return [$html, $texto];
 }
 
@@ -175,8 +175,8 @@ function correoRecuperarPassword($nombre, $enlace, $minutos, $motivo = 'olvido')
     $url = htmlspecialchars($enlace, ENT_QUOTES, 'UTF-8');
 
     $intro = ($motivo === 'bloqueo')
-        ? 'Detectamos varios intentos fallidos de inicio de sesión en tu cuenta, por eso la bloqueamos unos minutos por seguridad. Si fuiste tú, puedes cambiar tu contraseña aquí:'
-        : 'Recibimos una solicitud para cambiar la contraseña de tu cuenta. Presiona el botón para elegir una nueva:';
+        ? 'Detectamos varios intentos fallidos de inicio de sesiÃ³n en tu cuenta, por eso la bloqueamos unos minutos por seguridad. Si fuiste tÃº, puedes cambiar tu contraseÃ±a aquÃ­:'
+        : 'Recibimos una solicitud para cambiar la contraseÃ±a de tu cuenta. Presiona el botÃ³n para elegir una nueva:';
 
     $html = '<div style="font-family:Segoe UI,Arial,sans-serif;background:#fbf7f6;padding:30px">'
           . '<div style="max-width:480px;margin:0 auto;background:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 6px 24px rgba(0,0,0,.08)">'
@@ -184,16 +184,16 @@ function correoRecuperarPassword($nombre, $enlace, $minutos, $motivo = 'olvido')
           . '<div style="padding:30px;color:#2b2d42">'
           . '<p style="font-size:16px;margin:0 0 14px">Hola ' . $n . ',</p>'
           . '<p style="font-size:15px;margin:0 0 22px;color:#555">' . $intro . '</p>'
-          . '<p style="text-align:center;margin:0 0 22px"><a href="' . $url . '" style="display:inline-block;background:#c1121f;color:#ffffff;text-decoration:none;font-weight:700;font-size:16px;padding:14px 30px;border-radius:30px">Cambiar mi contraseña</a></p>'
+          . '<p style="text-align:center;margin:0 0 22px"><a href="' . $url . '" style="display:inline-block;background:#c1121f;color:#ffffff;text-decoration:none;font-weight:700;font-size:16px;padding:14px 30px;border-radius:30px">Cambiar mi contraseÃ±a</a></p>'
           . '<p style="font-size:14px;color:#555;margin:0 0 8px">El enlace vence en <b>' . (int)$minutos . ' minutos</b> y solo se puede usar una vez.</p>'
-          . '<p style="font-size:12.5px;color:#8a8d99;margin:0 0 8px;word-break:break-all">Si el botón no funciona, copia y pega este enlace en tu navegador:<br>' . $url . '</p>'
-          . '<p style="font-size:13px;color:#8a8d99;margin:0">Si no fuiste tú, ignora este mensaje: tu contraseña actual no cambiará.</p>'
+          . '<p style="font-size:12.5px;color:#8a8d99;margin:0 0 8px;word-break:break-all">Si el botÃ³n no funciona, copia y pega este enlace en tu navegador:<br>' . $url . '</p>'
+          . '<p style="font-size:13px;color:#8a8d99;margin:0">Si no fuiste tÃº, ignora este mensaje: tu contraseÃ±a actual no cambiarÃ¡.</p>'
           . '</div></div></div>';
 
     $texto = "Hola $nombre,\n\n" . ($motivo === 'bloqueo'
-            ? "Detectamos varios intentos fallidos de inicio de sesión y bloqueamos tu cuenta unos minutos.\n"
-            : "Recibimos una solicitud para cambiar tu contraseña.\n")
-          . "Cambia tu contraseña aquí: $enlace\n\nEl enlace vence en $minutos minutos y solo se usa una vez.\nSi no fuiste tú, ignora este mensaje.";
+            ? "Detectamos varios intentos fallidos de inicio de sesiÃ³n y bloqueamos tu cuenta unos minutos.\n"
+            : "Recibimos una solicitud para cambiar tu contraseÃ±a.\n")
+          . "Cambia tu contraseÃ±a aquÃ­: $enlace\n\nEl enlace vence en $minutos minutos y solo se usa una vez.\nSi no fuiste tÃº, ignora este mensaje.";
     return [$html, $texto];
 }
 
@@ -205,7 +205,7 @@ function correoAlertaSeguridad($nombre, $ip, $navegador, $fecha) {
 
     $urlRecuperar = (defined('APP_URL') && APP_URL !== '') 
         ? APP_URL . '/olvide_password.php' 
-        : 'https://musty-faceless-wise.ngrok-free.dev/banco_sangre/BACK/public/olvide_password.php';
+        : 'https://secureblood-v2-inventarios-production.up.railway.app/BACK/public/olvide_password.php';
 
     $html = '
     <div style="font-family: \'Segoe UI\', Arial, sans-serif; max-width: 580px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 18px rgba(0,0,0,0.08); border: 1px solid #e0e0e0;">
@@ -220,7 +220,7 @@ function correoAlertaSeguridad($nombre, $ip, $navegador, $fecha) {
                         </svg>
                     </td>
                     <td style="padding-left: 10px; font-size: 18px; font-weight: 700; color: #ffffff; vertical-align: middle;">
-                        Alerta de seguridad crítica
+                        Alerta de seguridad crÃ­tica
                     </td>
                 </tr>
             </table>
@@ -228,10 +228,10 @@ function correoAlertaSeguridad($nombre, $ip, $navegador, $fecha) {
         <div style="padding: 30px 28px; color: #2b2d42;">
             <p style="margin: 0 0 12px 0; color: #70757a; font-size: 13px; font-weight: 600;">' . $f . '</p>
             <h3 style="color: #202124; font-size: 20px; font-weight: 700; margin: 0 0 16px 0;">
-                Se evitó un intento de acceso sospechoso
+                Se evitÃ³ un intento de acceso sospechoso
             </h3>
             <p style="color: #3c4043; font-size: 15px; line-height: 1.6; margin: 0 0 24px 0;">
-                Hola <strong>' . $n . '</strong>, el sistema impidió que alguien accediera a tu cuenta. Si no fuiste tú, te sugerimos asegurar tu cuenta de inmediato.
+                Hola <strong>' . $n . '</strong>, el sistema impidiÃ³ que alguien accediera a tu cuenta. Si no fuiste tÃº, te sugerimos asegurar tu cuenta de inmediato.
             </p>
             <div style="background-color: #f8f9fa; border-left: 4px solid #d93025; padding: 18px; border-radius: 0 8px 8px 0; margin-bottom: 28px;">
                 <div style="font-weight: 700; font-size: 14px; color: #202124; margin-bottom: 8px;">
@@ -243,7 +243,7 @@ function correoAlertaSeguridad($nombre, $ip, $navegador, $fecha) {
                         <td style="padding: 3px 0; color: #3c4043;">' . $nav . '</td>
                     </tr>
                     <tr>
-                        <td style="padding: 3px 0; font-weight: 600;">Dirección IP:</td>
+                        <td style="padding: 3px 0; font-weight: 600;">DirecciÃ³n IP:</td>
                         <td style="padding: 3px 0; color: #3c4043;">' . $ipSafe . '</td>
                     </tr>
                 </table>
@@ -254,12 +254,12 @@ function correoAlertaSeguridad($nombre, $ip, $navegador, $fecha) {
                 </a>
             </div>
             <p style="color: #80868b; font-size: 12px; text-align: center; margin: 25px 0 0 0; border-top: 1px solid #f1f3f4; padding-top: 20px;">
-                Notificación automática de seguridad del Banco de Sangre.
+                NotificaciÃ³n automÃ¡tica de seguridad del Banco de Sangre.
             </p>
         </div>
     </div>';
 
-    $texto = "Alerta de seguridad crítica\n\nHola $nombre,\nEl sistema evitó un intento de acceso sospechoso a tu cuenta.\n\nDispositivo: $navegador\nIP: $ip\nFecha: $fecha\n\nSi no fuiste tú, protege tu cuenta ingresando aquí: $urlRecuperar";
+    $texto = "Alerta de seguridad crÃ­tica\n\nHola $nombre,\nEl sistema evitÃ³ un intento de acceso sospechoso a tu cuenta.\n\nDispositivo: $navegador\nIP: $ip\nFecha: $fecha\n\nSi no fuiste tÃº, protege tu cuenta ingresando aquÃ­: $urlRecuperar";
 
     return [$html, $texto];
 }

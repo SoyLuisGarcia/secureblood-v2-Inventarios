@@ -45,13 +45,13 @@ $stBloqueo = $db->prepare("SELECT * FROM diferimientos_donante
 $stBloqueo->execute([$uid]);
 $bloqueoActivo = $stBloqueo->fetch(PDO::FETCH_ASSOC);
 
-/* ---------- PETICIÓN AJAX BOT WHATSAPP ---------- */
+/* ---------- PETICIÃ“N AJAX BOT WHATSAPP ---------- */
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['accion'] ?? '') === 'enviar_wa_bot') {
     header('Content-Type: application/json');
     $cid = (int)($_POST['id'] ?? 0);
     
     if (!hash_equals($_SESSION['csrf'], $_POST['token'] ?? '')) {
-        echo json_encode(['success' => false, 'error' => 'Token de seguridad inválido.']);
+        echo json_encode(['success' => false, 'error' => 'Token de seguridad invÃ¡lido.']);
         exit;
     }
 
@@ -65,28 +65,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['accion'] ?? '') === 'envia
     }
 
     if (empty($cData['telefono'])) {
-        echo json_encode(['success' => false, 'error' => 'No tienes número telefónico registrado en tu perfil.']);
+        echo json_encode(['success' => false, 'error' => 'No tienes nÃºmero telefÃ³nico registrado en tu perfil.']);
         exit;
     }
 
     $folioFormatted = "SB-CIT-" . str_pad($cData['id'], 6, "0", STR_PAD_LEFT);
 
     $txtMsg = "*PASE DIGITAL DE CITA - SECUREBLOOD*\n\n"
-             . "Hola " . $cData['nombre'] . ", tu cita quedó agendada:\n\n"
+             . "Hola " . $cData['nombre'] . ", tu cita quedÃ³ agendada:\n\n"
              . "*Folio:* " . $folioFormatted . "\n"
              . "*Fecha:* " . date('d/m/Y', strtotime($cData['fecha'])) . "\n"
              . "*Hora:* " . substr($cData['hora'], 0, 5) . " hrs\n"
              . "*Sede:* " . ($cData['sede'] ?: 'Hospital General') . "\n"
              . "*Tipo:* " . ($cData['tipo_donacion'] ?: 'Sangre Total') . "\n\n"
-             . "*REQUISITOS OBLIGATORIOS PARA TU DONACIÓN:*\n"
-             . "- Presentar identificación oficial vigente con fotografía original (INE, Pasaporte, Cédula Profesional).\n"
-             . "- Ayuno mínimo de 4 horas (evita grasas por 24 hrs. Puedes consumir agua, jugo, café sin leche o fruta antes de donar).\n"
+             . "*REQUISITOS OBLIGATORIOS PARA TU DONACIÃ“N:*\n"
+             . "- Presentar identificaciÃ³n oficial vigente con fotografÃ­a original (INE, Pasaporte, CÃ©dula Profesional).\n"
+             . "- Ayuno mÃ­nimo de 4 horas (evita grasas por 24 hrs. Puedes consumir agua, jugo, cafÃ© sin leche o fruta antes de donar).\n"
              . "- Haber dormido al menos 6 horas la noche anterior.\n"
-             . "- Sentirte bien de salud (sin gripa, tos, dolor de garganta ni estómago).\n"
-             . "- No estar tomando antibióticos ni analgésicos en los últimos 5 días.\n\n"
+             . "- Sentirte bien de salud (sin gripa, tos, dolor de garganta ni estÃ³mago).\n"
+             . "- No estar tomando antibiÃ³ticos ni analgÃ©sicos en los Ãºltimos 5 dÃ­as.\n\n"
              . "*Confirma tu cita ingresando al siguiente enlace:*\n"
-             . "https://musty-faceless-wise.ngrok-free.dev/banco_sangre/BACK/public/mis_citas.php\n\n"
-             . "Presenta este código QR al llegar a la recepción del hospital.";
+             . "https://secureblood-v2-inventarios-production.up.railway.app/BACK/public/mis_citas.php\n\n"
+             . "Presenta este cÃ³digo QR al llegar a la recepciÃ³n del hospital.";
 
     session_write_close();
     $qrTexto = "SECUREBLOOD|FOLIO:" . $folioFormatted . "|CURP:" . ($cData['curp'] ?: 'NA') . "|FECHA:" . $cData['fecha'] . "|HORA:" . $cData['hora'];
@@ -95,7 +95,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['accion'] ?? '') === 'envia
     if ($res && isset($res['status']) && $res['status'] === 'success') {
         echo json_encode(['success' => true]);
     } else {
-        echo json_encode(['success' => false, 'error' => $res['message'] ?? 'Error al conectar con el servidor bot de mensajería.']);
+        echo json_encode(['success' => false, 'error' => $res['message'] ?? 'Error al conectar con el servidor bot de mensajerÃ­a.']);
     }
     exit;
 }
@@ -119,7 +119,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $cid    = (int)($_POST['id'] ?? 0);
 
     if (!hash_equals($_SESSION['csrf'], $_POST['token'] ?? '')) {
-        $_SESSION['flash'] = ['err', 'Sesión de seguridad expirada.'];
+        $_SESSION['flash'] = ['err', 'SesiÃ³n de seguridad expirada.'];
     } elseif ($accion === 'confirmar') {
         $st = $db->prepare("UPDATE citas SET estado = 'confirmada', confirmada_en = NOW() WHERE id = ? AND user_id = ? AND estado = 'pendiente'");
         $st->execute([$cid, $uid]);
@@ -144,7 +144,7 @@ $estadoActual = (string)($ultimaCita['estado'] ?? '');
 $asistenciaActual = (int)($ultimaCita['asistencia'] ?? 0);
 $totalCitasCount = count($citas);
 
-// LIMPIAR VARIABLES DE SESIÓN QUE PROVOCABAN REFRESCADO EN BUCLE
+// LIMPIAR VARIABLES DE SESIÃ“N QUE PROVOCABAN REFRESCADO EN BUCLE
 $flash = $_SESSION['flash'] ?? null;
 unset($_SESSION['flash']);
 
@@ -227,29 +227,29 @@ require "layout/header_user.php";
 
 <?php if ($flash): ?><div class="alert <?= e($flash[0]) ?>" style="margin-bottom:20px"><?= e($flash[1]) ?></div><?php endif; ?>
 
-<!-- GUÍA VISUAL -->
+<!-- GUÃA VISUAL -->
 <?php if ($citas): ?>
 <div class="senior-guide-box">
     <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#0284c7" stroke-width="2.5" style="flex-shrink:0;"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
     <div>
-        <strong style="font-size:16px; color:#0369a1; display:block; margin-bottom:2px;">¿Cómo usar tus pases de cita?</strong>
+        <strong style="font-size:16px; color:#0369a1; display:block; margin-bottom:2px;">Â¿CÃ³mo usar tus pases de cita?</strong>
         <span style="font-size:14.5px; color:#0c4a6e; font-weight:600;">
-            Presiona <b>Ver / Imprimir Pase</b> para mostrar el código en la recepción o imprimirlo. Presiona <b>Enviar a mi WhatsApp</b> para recibir la confirmación y requisitos directamente en tu celular.
+            Presiona <b>Ver / Imprimir Pase</b> para mostrar el cÃ³digo en la recepciÃ³n o imprimirlo. Presiona <b>Enviar a mi WhatsApp</b> para recibir la confirmaciÃ³n y requisitos directamente en tu celular.
         </span>
     </div>
 </div>
 <?php endif; ?>
 
-<!-- BANNERS DINÁMICOS DE DIFERIMIENTO -->
+<!-- BANNERS DINÃMICOS DE DIFERIMIENTO -->
 <?php if ($bloqueoActivo && $bloqueoActivo['tipo_diferimiento'] === 'definitivo'): ?>
     <div class="banner-bloqueo-definitivo">
         <div style="display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:8px;">
             <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#991b1b" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>
-            <h3>PERFIL NO APTO PARA DONACIÓN DE SANGRE</h3>
+            <h3>PERFIL NO APTO PARA DONACIÃ“N DE SANGRE</h3>
         </div>
         <p>
-            Estimado donante, según los registros de valoración médica de tu expediente, tu perfil cuenta con un <b>Rechazo Definitivo</b> por criterio clínico normativo.<br>
-            <b>Por seguridad de la red hospitalaria no es posible agendar nuevas citas para donación.</b>
+            Estimado donante, segÃºn los registros de valoraciÃ³n mÃ©dica de tu expediente, tu perfil cuenta con un <b>Rechazo Definitivo</b> por criterio clÃ­nico normativo.<br>
+            <b>Por seguridad de la red hospitalaria no es posible agendar nuevas citas para donaciÃ³n.</b>
         </p>
     </div>
 <?php elseif ($bloqueoActivo && $bloqueoActivo['tipo_diferimiento'] === 'temporal'): 
@@ -263,14 +263,14 @@ require "layout/header_user.php";
         </div>
         <div style="text-align:center;">
             <p style="margin-bottom:10px;">
-                <?= e($bloqueoActivo['motivo'] ?: 'Cuentas con un periodo de recuperación por donación reciente.') ?><br>
+                <?= e($bloqueoActivo['motivo'] ?: 'Cuentas con un periodo de recuperaciÃ³n por donaciÃ³n reciente.') ?><br>
                 <?php if (!empty($bloqueoActivo['institucion_donacion'])): ?>
-                    <span><b>Institución registrada:</b> <?= e($bloqueoActivo['institucion_donacion']) ?> (<?= e($bloqueoActivo['ciudad_donacion'] ?? '') ?>, <?= e($bloqueoActivo['estado_donacion'] ?? '') ?>)</span><br>
+                    <span><b>InstituciÃ³n registrada:</b> <?= e($bloqueoActivo['institucion_donacion']) ?> (<?= e($bloqueoActivo['ciudad_donacion'] ?? '') ?>, <?= e($bloqueoActivo['estado_donacion'] ?? '') ?>)</span><br>
                 <?php endif; ?>
-                <b>Te faltan <span style="font-size:22px; color:#c1121f; font-weight:800;"><?= $diasFaltantes ?> día(s)</span> para poder realizar tu próxima donación.</b>
+                <b>Te faltan <span style="font-size:22px; color:#c1121f; font-weight:800;"><?= $diasFaltantes ?> dÃ­a(s)</span> para poder realizar tu prÃ³xima donaciÃ³n.</b>
             </p>
             <p>
-                <b>Podrás agendar tu cita a partir del:</b> 
+                <b>PodrÃ¡s agendar tu cita a partir del:</b> 
                 <span style="font-size: 18px; font-weight: 800; color: #c1121f; text-decoration: underline;">
                     <?= date('d/m/Y', strtotime($bloqueoActivo['fecha_desbloqueo'])) ?>
                 </span>
@@ -284,7 +284,7 @@ require "layout/header_user.php";
 
     <?php if (!$citas): ?>
         <div style="text-align:center;padding:40px;color:var(--muted)">
-            Aún no tienes citas registradas.<br><br>
+            AÃºn no tienes citas registradas.<br><br>
             <?php if (!$bloqueoActivo && !$hasCitaActiva): ?>
                 <a href="agendar.php" class="btn-r">Agendar mi primera cita</a>
             <?php endif; ?>
@@ -296,7 +296,7 @@ require "layout/header_user.php";
             <tr>
                 <th>Fecha</th>
                 <th>Hora</th>
-                <th>Tipo de Donación</th>
+                <th>Tipo de DonaciÃ³n</th>
                 <th>Sede Hospitalaria</th>
                 <th>Estatus</th>
                 <th>Opciones y Pase Digital</th>
@@ -321,8 +321,8 @@ require "layout/header_user.php";
             ];
         ?>
             <tr>
-                <td><?= !empty($cita['fecha']) ? e(date('d/m/Y', strtotime($cita['fecha']))) : '—' ?></td>
-                <td><?= !empty($cita['hora']) ? e(substr($cita['hora'], 0, 5)) : '—' ?></td>
+                <td><?= !empty($cita['fecha']) ? e(date('d/m/Y', strtotime($cita['fecha']))) : 'â€”' ?></td>
+                <td><?= !empty($cita['hora']) ? e(substr($cita['hora'], 0, 5)) : 'â€”' ?></td>
                 <td><?= e($cita['tipo_donacion'] ?? 'Sangre Total') ?></td>
                 <td><?= e($cita['sede'] ?? 'Hospital General') ?></td>
                 <td><span class="badge <?= $cls ?>"><?= e(ucfirst($cita['estado'] ?? '')) ?></span></td>
@@ -354,11 +354,11 @@ require "layout/header_user.php";
 <!-- VENTANA MODAL PASE QR -->
 <div class="qr-modal-overlay" id="qrModal">
     <div class="qr-modal-card">
-        <button type="button" class="qr-modal-close" onclick="cerrarPaseQR()">✕</button>
+        <button type="button" class="qr-modal-close" onclick="cerrarPaseQR()">âœ•</button>
         <h2 style="font-size:22px; font-weight:800; color:#0f172a; margin-bottom:6px;">Pase Digital de Cita</h2>
-        <p style="font-size:14px; color:#475569;">Muestra este código al llegar a la recepción del hospital</p>
+        <p style="font-size:14px; color:#475569;">Muestra este cÃ³digo al llegar a la recepciÃ³n del hospital</p>
         <div style="background:#f8fafc;padding:20px;border-radius:18px;margin:16px 0; border:2px solid #e2e8f0;">
-            <img id="qrImage" src="" alt="Código QR" style="width:190px;height:190px">
+            <img id="qrImage" src="" alt="CÃ³digo QR" style="width:190px;height:190px">
             <div id="qrFolioTxt" style="font-family:monospace;font-size:17px;font-weight:800;color:#c1121f;margin-top:10px"></div>
         </div>
         <div style="text-align:left;font-size:14px;margin-bottom:20px; color:#334155; line-height:1.6;">
@@ -392,7 +392,7 @@ setInterval(function() {
                 }
             }
         })
-        .catch(err => console.error("Sincronización en segundo plano...", err));
+        .catch(err => console.error("SincronizaciÃ³n en segundo plano...", err));
 }, 8000);
 
 function enviarPasePorWhatsApp(citaId, btnElement) {
@@ -411,14 +411,14 @@ function enviarPasePorWhatsApp(citaId, btnElement) {
         if (data.success) {
             btnElement.classList.add("wa-success");
             btnElement.innerHTML = "Enviado a tu celular";
-            alert("El Pase Digital con el código QR fue enviado correctamente a tu WhatsApp.");
+            alert("El Pase Digital con el cÃ³digo QR fue enviado correctamente a tu WhatsApp.");
         } else {
-            alert("Atención: " + (data.error || "No se pudo enviar el mensaje en este momento."));
+            alert("AtenciÃ³n: " + (data.error || "No se pudo enviar el mensaje en este momento."));
             btnElement.innerHTML = originalHTML;
         }
     })
     .catch(() => {
-        alert("Error de conexión al intentar enviar por WhatsApp.");
+        alert("Error de conexiÃ³n al intentar enviar por WhatsApp.");
         btnElement.innerHTML = originalHTML;
     })
     .finally(() => btnElement.disabled = false);

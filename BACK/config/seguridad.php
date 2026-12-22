@@ -2,16 +2,16 @@
 /* =====================================================================
    config/seguridad.php
    - Bloqueo de login tras varios intentos fallidos
-   - Tokens para recuperar la contraseña por correo
-   - Bitácora de accesos y movimientos
+   - Tokens para recuperar la contraseÃ±a por correo
+   - BitÃ¡cora de accesos y movimientos
    ===================================================================== */
 require_once __DIR__ . '/mail.php';
 
 const LOGIN_MAX_INTENTOS = 3;    // intentos fallidos antes de bloquear
 const LOGIN_BLOQUEO_MIN  = 15;   // minutos de bloqueo
-const LOGIN_VENTANA_SEG  = 3600; // si pasa más de 1 hora desde el último fallo, el contador se reinicia
+const LOGIN_VENTANA_SEG  = 3600; // si pasa mÃ¡s de 1 hora desde el Ãºltimo fallo, el contador se reinicia
 const RESET_VIGENCIA_MIN = 30;   // minutos que vale el enlace del correo
-const RESET_ESPERA_SEG   = 60;   // segundos mínimos entre un correo de recuperación y otro
+const RESET_ESPERA_SEG   = 60;   // segundos mÃ­nimos entre un correo de recuperaciÃ³n y otro
 
 /* ---------- Helper de Red e IP ---------- */
 
@@ -116,13 +116,13 @@ function sg_limpiar_intentos(PDO $db, $correo)
     $db->prepare("DELETE FROM login_intentos WHERE correo = ?")->execute([$correo]);
 }
 
-/* ---------- Recuperación de contraseña ---------- */
+/* ---------- RecuperaciÃ³n de contraseÃ±a ---------- */
 
 function sg_url_restablecer($token)
 {
     $baseUrl = defined('APP_URL') && APP_URL !== '' 
         ? APP_URL 
-        : 'https://musty-faceless-wise.ngrok-free.dev/banco_sangre/BACK/public';
+        : 'https://secureblood-v2-inventarios-production.up.railway.app/BACK/public';
 
     return rtrim($baseUrl, '/') . '/restablecer_password.php?token=' . urlencode($token);
 }
@@ -158,11 +158,11 @@ function sg_enviar_recuperacion(PDO $db, $correo, $motivo = 'olvido')
         $db, 
         $u['correo'], 
         'SOLICITUD_RECUPERACION', 
-        'El usuario solicitó restablecer su contraseña'
+        'El usuario solicitÃ³ restablecer su contraseÃ±a'
     );
 
     [$html, $texto] = correoRecuperarPassword($u['nombre'], sg_url_restablecer($token), RESET_VIGENCIA_MIN, $motivo);
-    [$ok, $detalle] = enviarCorreo($u['correo'], 'Cambia tu contraseña - Banco de Sangre', $html, $texto);
+    [$ok, $detalle] = enviarCorreo($u['correo'], 'Cambia tu contraseÃ±a - Banco de Sangre', $html, $texto);
 
     return [$ok ? 'enviado' : 'error', $detalle];
 }
@@ -180,12 +180,12 @@ function sg_validar_token(PDO $db, $token)
 function sg_validarPassword($p)
 {
     $faltan = [];
-    if (mb_strlen($p) < 8)                    $faltan[] = 'mínimo 8 caracteres';
-    if (strlen($p) > 72)                      $faltan[] = 'máximo 72 caracteres';
-    if (!preg_match('/\p{Lu}/u', $p))         $faltan[] = 'una letra mayúscula';
-    if (!preg_match('/\p{Ll}/u', $p))         $faltan[] = 'una letra minúscula';
-    if (!preg_match('/\d/', $p))              $faltan[] = 'un número';
-    if (!preg_match('/[^\p{L}\p{N}]/u', $p))  $faltan[] = 'un carácter especial';
+    if (mb_strlen($p) < 8)                    $faltan[] = 'mÃ­nimo 8 caracteres';
+    if (strlen($p) > 72)                      $faltan[] = 'mÃ¡ximo 72 caracteres';
+    if (!preg_match('/\p{Lu}/u', $p))         $faltan[] = 'una letra mayÃºscula';
+    if (!preg_match('/\p{Ll}/u', $p))         $faltan[] = 'una letra minÃºscula';
+    if (!preg_match('/\d/', $p))              $faltan[] = 'un nÃºmero';
+    if (!preg_match('/[^\p{L}\p{N}]/u', $p))  $faltan[] = 'un carÃ¡cter especial';
     return $faltan;
 }
 
@@ -204,13 +204,13 @@ function sg_cambiar_password(PDO $db, $correo, $plain)
         $db, 
         $correo, 
         'PASSWORD_RESTABLECIDA', 
-        'Contraseña actualizada exitosamente'
+        'ContraseÃ±a actualizada exitosamente'
     );
     
     sg_limpiar_intentos($db, $correo);
 }
 
-/* ---------- Bitácora de Accesos ---------- */
+/* ---------- BitÃ¡cora de Accesos ---------- */
 function sg_registrar_bitacora(PDO $db, $correo, $accion, $detalles, $usuario_id = null, $rol = null) {
     try {
         $ip = sg_obtener_ip_real();
