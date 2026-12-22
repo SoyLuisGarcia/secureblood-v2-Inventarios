@@ -1,0 +1,456 @@
+<?php
+/* layout/header.php — diseño compartido del panel de administración con control RBAC e Inactividad HIPAA. */
+require_once __DIR__ . '/../../config/database.php';
+require_once __DIR__ . '/../../middleware/auth.php';
+
+// CÁLCULO DE RUTA BASE AL INICIO (Evita errores 404 desde subcarpetas como /reportes/)
+$_pos = strpos($_SERVER['SCRIPT_NAME'], '/public/');
+$BASE = ($_pos !== false) ? substr($_SERVER['SCRIPT_NAME'], 0, $_pos + 8) : '/';
+$rutaBase = defined('APP_URL') && APP_URL !== '' 
+    ? APP_URL 
+    : 'https://musty-faceless-wise.ngrok-free.dev/banco_sangre/BACK/public';
+
+// INICIO DE CONFIGURACIÓN HIPAA: SESIÓN E INACTIVIDAD (15 MINUTOS)
+if (session_status() === PHP_SESSION_NONE) { 
+    ini_set('session.cookie_httponly', 1);
+    ini_set('session.use_only_cookies', 1);
+    session_start(); 
+}
+
+$timeout_duration = 900; // 15 minutos en segundos
+
+if (isset($_SESSION['last_activity'])) {
+    $elapsed_time = time() - $_SESSION['last_activity'];
+    if ($elapsed_time >= $timeout_duration) {
+        unset($_SESSION['user']);
+        session_unset();
+        session_destroy();
+        header("Location: " . rtrim($rutaBase, '/') . "/logout.php?reason=timeout");
+        exit;
+    }
+}
+$_SESSION['last_activity'] = time();
+// FIN CONFIGURACIÓN HIPAA
+
+if (!function_exists('e')) {
+    function e($v) { return htmlspecialchars((string)($v ?? ''), ENT_QUOTES, 'UTF-8'); }
+}
+
+if (!function_exists('tiempo_relativo')) {
+    function tiempo_relativo($fecha) {
+        $tiempo = strtotime($fecha);
+        $diferencia = time() - $tiempo;
+        if ($diferencia < 60) return "Hace un momento";
+        if ($diferencia < 3600) return "Hace " . floor($diferencia / 60) . " min";
+        if ($diferencia < 86400) return "Hace " . floor($diferencia / 3600) . " horas";
+        return date("d/m/Y", $tiempo);
+    }
+}
+
+if (!function_exists('icono')) {
+    function icono($nombre, $tam = 20)
+    {
+        $p = [
+            'grid'     => '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>',
+            'users'    => '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+            'user'     => '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+            'heart'    => '<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>',
+            'calendar' => '<rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
+            'clock'    => '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+            'droplet'  => '<path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>',
+            'flask'    => '<path d="M10 2v7.313a1 1 0 0 1-.117.472L4.32 19.34A2 2 0 0 0 6.062 22h11.876a2 2 0 0 0 1.743-2.66l-5.563-9.555A1 1 0 0 1 14 9.313V2"/><path d="M8.5 2h7"/><path d="M7 16h10"/>',
+            'chart'    => '<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/><line x1="2" y1="20" x2="22" y2="20"/>',
+            'settings' => '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+            'power'    => '<path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/>',
+            'menu'     => '<line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/>',
+            'bell'     => '<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>',
+            'shield'   => '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+            'alert-t'  => '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
+            'search'   => '<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
+            'activity' => '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>',
+            'printer'  => '<polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>',
+            'file-text'=> '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/>',
+            'info'     => '<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>'
+        ];
+        return '<svg class="svg-ic" width="' . $tam . '" height="' . $tam . '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . ($p[$nombre] ?? '') . '</svg>';
+    }
+}
+
+$_u = $_SESSION['user'] ?? [];
+$_q = $conexion->prepare("SELECT * FROM users WHERE id = ?");
+$_q->execute([$_u['id'] ?? 0]);
+$_row = $_q->fetch(PDO::FETCH_ASSOC) ?: [];
+
+$hdrNombre  = $_row['nombre'] ?? ($_u['nombre'] ?? 'Usuario');
+$hdrImagen  = $_row['imagen'] ?? '';
+$hdrInicial = strtoupper(mb_substr($hdrNombre, 0, 1));
+$userRol    = obtenerRolUsuario();
+$userId     = $_u['id'] ?? 0;
+
+if (in_array($userRol, ['medico', 'médico', 'doctor'], true)) {
+    $userRol = 'medico';
+} elseif (in_array($userRol, ['quimico', 'laboratorio', 'analista'], true)) {
+    $userRol = 'laboratorio';
+}
+
+// SISTEMA UNIFICADO DE NOTIFICACIONES (Seguridad, Epidemiología y Operativas)
+$notificaciones = [];
+$conteoNotif = 0;
+if ($userRol === 'admin' || $userRol === 'medico') {
+    try {
+        $stmtNotif = $conexion->prepare("SELECT id, tipo_alerta, prioridad, titulo, mensaje, url_destino, fecha_creacion FROM notificaciones WHERE usuario_id = ? AND leida = 0 ORDER BY fecha_creacion DESC LIMIT 10");
+        $stmtNotif->execute([$userId]);
+        $notificaciones = $stmtNotif->fetchAll(PDO::FETCH_ASSOC);
+        $conteoNotif = count($notificaciones);
+    } catch (Exception $e) {}
+}
+
+$pageTitle = $pageTitle ?? 'Panel';
+$pageSub   = $pageSub   ?? '';
+$active    = $active    ?? '';
+
+$etiquetasRol = [
+    'admin'       => 'Administrador General',
+    'medico'      => 'Médico Evaluador',
+    'laboratorio' => 'Laboratorio / Químico',
+    'recepcion'   => 'Recepción de Ventanilla',
+    'usuario'     => 'Donante / Paciente'
+];
+$rolFormateado = $etiquetasRol[$userRol] ?? ucfirst($userRol);
+
+$todosMenu = [
+    'dashboard'   => ['grid',      'Dashboard',   'dashboard_admin.php',   'Principal', ['admin','medico','laboratorio']],
+    'usuarios'    => ['users',     'Usuarios',    'usuarios.php',          'Gestión',   ['admin']],
+    'donantes'    => ['heart',     'Donantes',    'donantesAdmin.php',     'Gestión',   ['admin','medico']],
+    'citas'       => ['calendar',  'Citas',       'citas_admin.php',       'Gestión',   ['admin','medico','recepcion']],
+    'evaluaciones'=> ['activity',  'Triaje Médico', 'evaluacion.php',      'Gestión',   ['admin','medico']],
+    'solicitudes' => ['file-text', 'Solicitudes', 'solicitudes.php',       'Gestión',   ['admin','medico','doctor','recepcion','quimico','laboratorio','analista']],
+    'laboratorio' => ['flask',     'Laboratorio', 'laboratorio.php',       'Gestión',   ['admin','laboratorio','quimico','analista']],
+    'inventario'  => ['droplet',   'Inventario',  'inventario.php',        'Gestión',   ['admin','laboratorio','quimico']],
+    'reportes'    => ['chart',     'Reportes',    'reportes/reportes.php', 'Análisis',  ['admin','medico','laboratorio','quimico']],
+    'bitacora'    => ['shield',    'Auditoría',   'bitacora.php',          'Seguridad', ['admin']],
+];
+
+$menuItems = [];
+foreach ($todosMenu as $key => $item) {
+    if ($userRol === 'admin' || in_array($userRol, $item[4], true) || in_array(obtenerRolUsuario(), $item[4], true)) {
+        $menuItems[$key] = $item;
+    }
+}
+?>
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title><?= e($pageTitle) ?> · Banco de Sangre</title>
+<link rel="stylesheet" href="../../FRONT/assets/style.css?v=3.0">
+<style>
+:root{
+    --primary:#17b3cf; --primary-dark:#0f93ab; --accent:#ff6b35; --danger:#e53950;
+    --ok:#22b573; --warn:#ff9f43;
+    --bg:#f1f5f9; --card:#fff; --text:#2d3748; --muted:#8492a6;
+    --sidebar-w:260px; --sidebar-w-collapsed:78px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);overflow-x:hidden}
+a{text-decoration:none;color:inherit}
+.adm-app{display:flex;min-height:100vh;position:relative}
+
+.preload .adm-sidebar, .preload .adm-main { transition: none !important; }
+
+.adm-sidebar{
+    width:var(--sidebar-w);background:#fff;box-shadow:2px 0 12px rgba(0,0,0,.06);
+    position:fixed;top:0;bottom:0;left:0;z-index:1000;overflow-y:auto;overflow-x:hidden;
+    transition:all .3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.adm-brand{height:64px;display:flex;align-items:center;gap:10px;padding:0 22px;font-weight:700;font-size:18px;color:var(--primary);letter-spacing:.5px;border-bottom:1px solid #eef1f5;white-space:nowrap}
+.adm-brand .logo{width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,var(--primary),var(--primary-dark));color:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.svg-ic{display:block}
+.adm-profile{text-align:center;padding:22px 16px 16px;border-bottom:1px solid #eef1f5}
+.adm-avatar{width:76px;height:76px;border-radius:50%;margin:0 auto 10px;overflow:hidden;border:3px solid #fff;box-shadow:0 4px 14px rgba(0,0,0,.15);background:linear-gradient(135deg,var(--primary),var(--primary-dark));display:flex;align-items:center;justify-content:center;color:#fff;font-size:30px;font-weight:700;transition:all .25s}
+.adm-avatar img{width:100%;height:100%;object-fit:cover}
+.adm-profile h4{font-size:16px;font-weight:600;color:#2d3748}
+.adm-profile small{color:var(--muted);font-size:12px;}
+.adm-quick{display:flex;justify-content:center;gap:10px;margin-top:12px}
+.adm-quick a{color:#4a5568;width:34px;height:34px;border-radius:50%;background:#f1f5f9;display:flex;align-items:center;justify-content:center;font-size:15px;transition:.2s}
+.adm-quick a:hover{background:#d5f1f7;transform:translateY(-2px)}
+.adm-quick a.off:hover{background:#fde0e4;color:var(--danger)}
+.adm-menu{padding:14px 12px}
+.adm-menu .label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;padding:10px 12px 6px;white-space:nowrap}
+.adm-menu a{display:flex;align-items:center;gap:14px;padding:11px 14px;border-radius:10px;color:#4a5568;font-size:14.5px;margin-bottom:3px;transition:.2s;white-space:nowrap}
+.adm-menu a .ico{width:22px;height:22px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.adm-menu a:hover{background:#e8f8fb;color:var(--primary-dark)}
+.adm-menu a.active{background:var(--primary);color:#fff;box-shadow:0 4px 12px rgba(23,179,207,.35)}
+
+.adm-main{flex:1;margin-left:var(--sidebar-w);transition:margin-left .3s ease;min-width:0;width:100%}
+.adm-top{height:64px;background:linear-gradient(90deg,#1fc0dc,#17a9c6);display:flex;align-items:center;justify-content:space-between;padding:0 20px;position:sticky;top:0;z-index:900;color:#fff}
+.adm-top .left{display:flex;align-items:center;gap:12px}
+
+header.adm-top button.btn-toggle { background: rgba(255, 255, 255, 0.2); border: none; color: #ffffff; width: 40px; height: 40px; border-radius: 10px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: 0.2s; }
+header.adm-top button.btn-toggle:hover { background: rgba(255, 255, 255, 0.35); }
+.adm-top .title{font-weight:600;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.adm-top .right{display:flex;align-items:center;gap:15px}
+.adm-top .who{font-size:13.5px;opacity:.95}
+
+.notif-container { position: relative; }
+
+@keyframes pulseAlert {
+    0% { box-shadow: 0 0 0 0 rgba(229, 57, 80, 0.7); }
+    70% { box-shadow: 0 0 0 6px rgba(229, 57, 80, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(229, 57, 80, 0); }
+}
+
+.btn-notif {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.2);
+    border: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: 0.2s;
+    position: relative;
+    color: #ffffff;
+    outline: none;
+}
+
+.btn-notif:hover { background: rgba(255, 255, 255, 0.35); }
+.btn-notif svg { width: 20px !important; height: 20px !important; stroke: #ffffff !important; fill: none !important; flex-shrink: 0; }
+.notif-badge { 
+    position: absolute; top: -4px; right: -4px; background: var(--danger); color: #fff; 
+    font-size: 11px; font-weight: bold; width: 20px; height: 20px; border-radius: 50%; 
+    display: flex; align-items: center; justify-content: center; border: 2px solid #17a9c6; 
+    animation: pulseAlert 2s infinite; 
+}
+
+.notif-dropdown { position:absolute; top:50px; right:0; width:340px; background:#fff; border-radius:12px; box-shadow:0 10px 25px rgba(0,0,0,.15); color:var(--text); display:none; flex-direction:column; overflow:hidden; z-index:1000; border:1px solid #e2e8f0; }
+.notif-dropdown.show { display:flex; animation: fadeIn 0.2s ease; }
+@keyframes fadeIn { from{opacity:0; transform:translateY(-10px);} to{opacity:1; transform:translateY(0);} }
+.notif-header { padding:14px 16px; border-bottom:1px solid #e2e8f0; font-weight:700; font-size:14px; display:flex; justify-content:space-between; align-items:center; }
+.notif-body { max-height:300px; overflow-y:auto; }
+.notif-item { display:flex; gap:12px; padding:14px 16px; border-bottom:1px solid #f1f5f9; transition:.2s; text-decoration:none; color:inherit; cursor:pointer; }
+.notif-item:hover { background:#f8fafc; }
+.notif-icon { width:38px; height:38px; border-radius:50%; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+
+.notif-icon.urgente { background:#fee2e2; color:#b91c1c; }
+.notif-icon.advertencia { background:#ffedd5; color:#c2410c; }
+.notif-icon.info { background:#e0f2fe; color:#0369a1; }
+
+.notif-text { font-size:13px; line-height:1.4; }
+.notif-text b { color:#0f172a; display:block; margin-bottom:2px;}
+.notif-time { font-size:11px; color:var(--muted); margin-top:6px; }
+.notif-footer { padding:12px; text-align:center; background:#f8fafc; border-top:1px solid #e2e8f0; font-size:13px; font-weight:600; color:var(--primary-dark); display:block; }
+.notif-footer:hover { text-decoration:underline; }
+
+.btn-power{width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center;font-size:16px;transition:.2s; color:#fff; padding:0;}
+.btn-power:hover{background:var(--danger)}
+.adm-content{padding:24px 20px}
+.adm-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:20px}
+.adm-head h1{font-size:24px;font-weight:600}
+.adm-head p{color:var(--muted);font-size:13.5px;margin-top:2px}
+.crumbs{background:#fff;border-radius:30px;padding:8px 16px;font-size:13px;box-shadow:0 2px 10px rgba(0,0,0,.05);color:var(--muted)}
+.crumbs b{color:var(--accent);font-weight:600}
+.adm-app.collapsed .adm-sidebar{width:var(--sidebar-w-collapsed)}
+.adm-app.collapsed .adm-main{margin-left:var(--sidebar-w-collapsed)}
+.adm-app.collapsed .adm-brand .txt,.adm-app.collapsed .adm-profile h4,.adm-app.collapsed .adm-profile small,
+.adm-app.collapsed .adm-quick,.adm-app.collapsed .adm-menu .label,.adm-app.collapsed .adm-menu a .txt{display:none}
+.adm-app.collapsed .adm-brand{justify-content:center;padding:0}
+.adm-app.collapsed .adm-avatar{width:44px;height:44px;font-size:18px;border-width:2px}
+.adm-app.collapsed .adm-menu a{justify-content:center;padding:12px 0}
+.sidebar-overlay{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(15,23,42,0.6);backdrop-filter:blur(2px);z-index:950}
+@media(max-width:800px){
+    .adm-sidebar{transform:translateX(-100%);width:260px !important;box-shadow:4px 0 20px rgba(0,0,0,0.15)}
+    .adm-main{margin-left:0 !important;width:100%}
+    .adm-app.mobile-open .adm-sidebar{transform:translateX(0)}
+    .adm-app.mobile-open .sidebar-overlay{display:block}
+    .adm-top .who{display:none}
+    .adm-content{padding:14px 10px}
+    .adm-head{flex-direction:column;align-items:flex-start;gap:6px}
+    .crumbs{align-self:flex-start;font-size:12px;padding:6px 12px}
+}
+</style>
+</head>
+<body class="preload">
+<div class="adm-app" id="app">
+<script>
+    if (window.innerWidth > 800 && localStorage.getItem("sys_sidebar_collapsed") === "true") {
+        document.getElementById("app").classList.add("collapsed");
+    }
+    setTimeout(() => document.body.classList.remove('preload'), 50);
+</script>
+
+<div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+<aside class="adm-sidebar" id="sidebar">
+    <div class="adm-brand"><span class="logo"><?= icono('droplet', 20) ?></span><span class="txt">BANCO DE SANGRE</span></div>
+    <div class="adm-profile">
+        <div class="adm-avatar">
+            <?php if (!empty($hdrImagen)): ?>
+                <img src="<?= e($BASE) ?>uploads/<?= e($hdrImagen) ?>" alt="Foto" onerror="this.remove()">
+            <?php else: ?>
+                <?= e($hdrInicial) ?>
+            <?php endif; ?>
+        </div>
+        <h4><?= e($hdrNombre) ?></h4>
+        <small><?= e($rolFormateado) ?></small>
+        <div class="adm-quick">
+            <a href="<?= e($BASE) ?>citas_admin.php" title="Citas"><?= icono('calendar', 16) ?></a>
+            <a href="<?= e($BASE) ?>perfil.php" title="Mi perfil"><?= icono('user', 16) ?></a>
+            <a href="<?= e($BASE) ?>logout.php" class="off" title="Cerrar sesión"><?= icono('power', 16) ?></a>
+        </div>
+    </div>
+    <nav class="adm-menu">
+        <?php $_grupo = ''; foreach ($menuItems as $key => $m): ?>
+            <?php if ($m[3] !== $_grupo): $_grupo = $m[3]; ?>
+                <div class="label"><?= e($_grupo) ?></div>
+            <?php endif; ?>
+            <a href="<?= e($BASE . $m[2]) ?>" title="<?= e($m[1]) ?>" class="<?= $active === $key ? 'active' : '' ?>">
+                <span class="ico"><?= icono($m[0]) ?></span><span class="txt"><?= e($m[1]) ?></span>
+            </a>
+        <?php endforeach; ?>
+    </nav>
+</aside>
+
+<div class="adm-main">
+    <header class="adm-top">
+        <div class="left">
+            <button class="btn-toggle" id="toggleSidebar" title="Mostrar / ocultar menú"><?= icono('menu', 24) ?></button>
+            <span class="title">Panel de administración</span>
+        </div>
+        <div class="right">
+            <?php if ($userRol === 'admin' || $userRol === 'medico'): ?>
+            <div class="notif-container" id="notifContainer">
+                <button class="btn-notif" id="btnNotif" title="Centro de Notificaciones">
+                    <?= icono('bell', 20) ?>
+                    <?php if ($conteoNotif > 0): ?>
+                        <span class="notif-badge"><?= $conteoNotif ?></span>
+                    <?php endif; ?>
+                </button>
+                <div class="notif-dropdown" id="notifDropdown">
+                    <div class="notif-header">
+                        Centro de Notificaciones
+                        <span style="font-size:11px; color:var(--muted); font-weight:normal;"><?= $conteoNotif ?> nuevas</span>
+                    </div>
+                    <div class="notif-body">
+                        <?php if (empty($notificaciones)): ?>
+                            <div style="padding:20px; text-align:center; color:var(--muted); font-size:13px;">No hay alertas pendientes.</div>
+                        <?php else: ?>
+                            <?php foreach($notificaciones as $n): 
+                                $iconClass = 'info';
+                                $iconSvg = 'info';
+
+                                if ($n['prioridad'] === 'alta') {
+                                    $iconClass = 'urgente';
+                                    $iconSvg = ($n['tipo_alerta'] === 'clinica') ? 'alert-t' : 'shield';
+                                } elseif ($n['prioridad'] === 'media') {
+                                    $iconClass = 'advertencia';
+                                    $iconSvg = 'shield';
+                                }
+                            ?>
+                            <a href="<?= e($BASE . ltrim($n['url_destino'], '/')) ?>" class="notif-item" data-id="<?= e($n['id']) ?>" onclick="procesarNotificacion(event, this)">
+                                <div class="notif-icon <?= $iconClass ?>"><?= icono($iconSvg, 18) ?></div>
+                                <div class="notif-text">
+                                    <b><?= e($n['titulo']) ?></b>
+                                    <?= e($n['mensaje']) ?>
+                                    <div class="notif-time"><?= tiempo_relativo($n['fecha_creacion']) ?></div>
+                                </div>
+                            </a>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
+                    </div>
+                    <a href="<?= e($BASE) ?>historial_notificaciones.php" class="notif-footer">Ver todas las notificaciones</a>
+                </div>
+            </div>
+            <?php endif; ?>
+
+            <span class="who">Hola, <?= e($hdrNombre) ?></span>
+            <a href="<?= e($BASE) ?>logout.php" class="btn-power" title="Cerrar sesión"><?= icono('power', 20) ?></a>
+        </div>
+    </header>
+
+    <main class="adm-content">
+        <div class="adm-head">
+            <div>
+                <h1><?= e($pageTitle) ?></h1>
+                <?php if ($pageSub): ?><p><?= e($pageSub) ?></p><?php endif; ?>
+            </div>
+            <div class="crumbs"><b>Banco de Sangre</b> / <?= e($pageTitle) ?></div>
+        </div>
+
+<script>
+function procesarNotificacion(event, element) {
+    event.preventDefault();
+    let notifId = element.getAttribute("data-id");
+    let targetUrl = element.getAttribute("href");
+
+    fetch('<?= e($BASE) ?>ajax_leer_notif.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: 'id=' + notifId
+    }).then(response => {
+        window.location.href = targetUrl;
+    }).catch(error => {
+        window.location.href = targetUrl;
+    });
+}
+
+document.addEventListener("DOMContentLoaded", function() {
+    const app = document.getElementById("app");
+    const toggleBtn = document.getElementById("toggleSidebar");
+    const overlay = document.getElementById("sidebarOverlay");
+    
+    const btnNotif = document.getElementById("btnNotif");
+    const dropdownNotif = document.getElementById("notifDropdown");
+    if (btnNotif && dropdownNotif) {
+        btnNotif.addEventListener("click", function(e) {
+            e.stopPropagation();
+            dropdownNotif.classList.toggle("show");
+        });
+        document.addEventListener("click", function(e) {
+            if (!btnNotif.contains(e.target) && !dropdownNotif.contains(e.target)) {
+                dropdownNotif.classList.remove("show");
+            }
+        });
+    }
+
+    if (toggleBtn && app) {
+        toggleBtn.addEventListener("click", function() {
+            if (window.innerWidth <= 800) {
+                app.classList.toggle("mobile-open");
+            } else {
+                app.classList.toggle("collapsed");
+                var estaColapsado = app.classList.contains("collapsed");
+                localStorage.setItem("sys_sidebar_collapsed", estaColapsado ? "true" : "false");
+            }
+        });
+    }
+
+    if (overlay && app) {
+        overlay.addEventListener("click", function() {
+            app.classList.remove("mobile-open");
+        });
+    }
+
+    let idleTime = 0;
+    const idleLimit = 15 * 60;
+    function resetTimer() { idleTime = 0; }
+    document.addEventListener("mousemove", resetTimer, false);
+    document.addEventListener("mousedown", resetTimer, false);
+    document.addEventListener("keypress", resetTimer, false);
+    document.addEventListener("touchmove", resetTimer, false);
+    
+    setInterval(function() {
+        idleTime++;
+        if (idleTime >= idleLimit) {
+            window.location.href = '<?= e($BASE) ?>logout.php?reason=timeout';
+        }
+    }, 1000);
+});
+</script>
