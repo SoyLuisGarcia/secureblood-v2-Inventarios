@@ -4,11 +4,17 @@
  * Plataforma SecureBlood
  */
 
-define('DB_HOST', 'localhost');
-define('DB_PORT', '3306');
-define('DB_NAME', 'banco_sangre');
-define('DB_USER', 'root');
-define('DB_PASS', '');
+<?php
+/**
+ * Configuracion de Base de Datos y Cifrado HIPAA Compliant
+ * Plataforma SecureBlood
+ */
+
+define('DB_HOST', getenv('MYSQLHOST') ?: 'localhost');
+define('DB_PORT', getenv('MYSQLPORT') ?: '3306');
+define('DB_NAME', getenv('MYSQLDATABASE') ?: 'banco_sangre');
+define('DB_USER', getenv('MYSQLUSER') ?: 'root');
+define('DB_PASS', getenv('MYSQLPASSWORD') ?: '');
 
 // Llave Maestra de Cifrado AES-256 para datos en reposo (HIPAA/PHI)
 define('ENCRYPTION_KEY', 'SecureBlood_HIPAA_SecretKey_2026_AES256#');
