@@ -133,7 +133,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                            . (MAIL_DEBUG ? ' Detalle técnico: ' . $detalle : '');
             } else {
                 $_SESSION['reg_pend'] = nuevoPendiente($nombre, $correo, prepararPassword($db, $pass), $codigo, 1);
-                $_SESSION['reg_msg']  = ['ok', 'Te enviamos un código de verificación a ' . enmascarar($correo) . '.'];
+                $_SESSION['reg_msg']  = ['ok', '[MODO PRUEBA] Tu código de verificación es: ' . $codigo];
                 volver();
             }
         }
