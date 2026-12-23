@@ -1,7 +1,7 @@
-<?php
+﻿<?php
 session_start();
 require_once "../config/database.php";
-require_once "../config/mail.php";
+// require_once "../config/mail.php"; // Comentado temporalmente
 
 $db = $conexion;
 $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
@@ -125,6 +125,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($st->fetchColumn() > 0) $errores[] = 'Este correo ya está registrado. Puedes iniciar sesión.';
         }
 
+        /* --- CÓDIGO ORIGINAL COMENTADO (VERIFICACIÓN POR CORREO) ---
         if (!$errores) {
             $codigo = (string)random_int(100000, 999999);
             [$ok, $detalle] = enviarCodigo($correo, $nombre, $codigo);
@@ -135,6 +136,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $_SESSION['reg_pend'] = nuevoPendiente($nombre, $correo, prepararPassword($db, $pass), $codigo, 1);
                 $_SESSION['reg_msg']  = ['ok', '[MODO PRUEBA] Tu código de verificación es: ' . $codigo];
                 volver();
+            }
+        }
+        ------------------------------------------------------------ */
+
+        // REGISTRO DIRECTO TEMPORAL (sin correo)
+        if (!$errores) {
+            try {
+                $campos = [
+                    'nombre'   => $nombre,
+                    'correo'   => $correo,
+                    'password' => prepararPassword($db, $pass),
+                ];
+                $vr = valorColumna($db, 'rol', 'usuario');     if ($vr !== null) $campos['rol'] = $vr;
+                $vp = valorColumna($db, 'permiso', 'usuario'); if ($vp !== null) $campos['permiso'] = $vp;
+
+                $sql = "INSERT INTO users(`" . implode('`,`', array_keys($campos)) . "`) VALUES(" . rtrim(str_repeat('?,', count($campos)), ',') . ")";
+                $db->prepare($sql)->execute(array_values($campos));
+
+                header("Location: login.php?registrado=1");
+                exit;
+            } catch (PDOException $ex) {
+                $errores[] = 'No se pudo crear la cuenta. Intenta de nuevo.';
             }
         }
     }
@@ -461,7 +484,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 <?php if ($paso === 1): ?>
 
             <h2>Crear cuenta</h2>
-            <p class="sub">Te enviaremos un código a tu correo para verificar que existe.</p>
+            <!-- <p class="sub">Te enviaremos un código a tu correo para verificar que existe.</p> --><p class="sub">Completa tus datos para crear tu cuenta.</p>
 
             <form method="POST" id="frmRegistro" autocomplete="off">
                 <input type="hidden" name="accion" value="enviar">
@@ -511,7 +534,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
                     </div>
                 </div>
 
-                <button type="submit" class="btn" id="btnEnviar">Enviar código de verificación</button>
+                <!-- <button type="submit" class="btn" id="btnEnviar">Enviar código de verificación</button> --><button type="submit" class="btn" id="btnEnviar">Crear cuenta</button>
             </form>
 
             <p class="alt">¿Ya tienes cuenta? <a href="login.php">Inicia sesión aquí</a></p>
