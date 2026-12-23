@@ -1,5 +1,5 @@
 <?php
-/* layout/header.php â€” diseÃ±o compartido del panel de administraciÃ³n con control RBAC e Inactividad HIPAA. */
+/* layout/header.php â€” diseño compartido del panel de administración con control RBAC e Inactividad HIPAA. */
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../middleware/auth.php';
 
@@ -10,7 +10,7 @@ $rutaBase = defined('APP_URL') && APP_URL !== ''
     ? APP_URL 
     : 'https://secureblood-v2-inventarios-production.up.railway.app/BACK/public';
 
-// INICIO DE CONFIGURACIÃ“N HIPAA: SESIÃ“N E INACTIVIDAD (15 MINUTOS)
+// INICIO DE CONFIGURACIÓN HIPAA: SESIÓN E INACTIVIDAD (15 MINUTOS)
 if (session_status() === PHP_SESSION_NONE) { 
     ini_set('session.cookie_httponly', 1);
     ini_set('session.use_only_cookies', 1);
@@ -30,7 +30,7 @@ if (isset($_SESSION['last_activity'])) {
     }
 }
 $_SESSION['last_activity'] = time();
-// FIN CONFIGURACIÃ“N HIPAA
+// FIN CONFIGURACIÓN HIPAA
 
 if (!function_exists('e')) {
     function e($v) { return htmlspecialchars((string)($v ?? ''), ENT_QUOTES, 'UTF-8'); }
@@ -87,13 +87,13 @@ $hdrInicial = strtoupper(mb_substr($hdrNombre, 0, 1));
 $userRol    = obtenerRolUsuario();
 $userId     = $_u['id'] ?? 0;
 
-if (in_array($userRol, ['medico', 'mÃ©dico', 'doctor'], true)) {
+if (in_array($userRol, ['medico', 'médico', 'doctor'], true)) {
     $userRol = 'medico';
 } elseif (in_array($userRol, ['quimico', 'laboratorio', 'analista'], true)) {
     $userRol = 'laboratorio';
 }
 
-// SISTEMA UNIFICADO DE NOTIFICACIONES (Seguridad, EpidemiologÃ­a y Operativas)
+// SISTEMA UNIFICADO DE NOTIFICACIONES (Seguridad, Epidemiología y Operativas)
 $notificaciones = [];
 $conteoNotif = 0;
 if ($userRol === 'admin' || $userRol === 'medico') {
@@ -111,24 +111,24 @@ $active    = $active    ?? '';
 
 $etiquetasRol = [
     'admin'       => 'Administrador General',
-    'medico'      => 'MÃ©dico Evaluador',
-    'laboratorio' => 'Laboratorio / QuÃ­mico',
-    'recepcion'   => 'RecepciÃ³n de Ventanilla',
+    'medico'      => 'Médico Evaluador',
+    'laboratorio' => 'Laboratorio / Químico',
+    'recepcion'   => 'Recepción de Ventanilla',
     'usuario'     => 'Donante / Paciente'
 ];
 $rolFormateado = $etiquetasRol[$userRol] ?? ucfirst($userRol);
 
 $todosMenu = [
     'dashboard'   => ['grid',      'Dashboard',   'dashboard_admin.php',   'Principal', ['admin','medico','laboratorio']],
-    'usuarios'    => ['users',     'Usuarios',    'usuarios.php',          'GestiÃ³n',   ['admin']],
-    'donantes'    => ['heart',     'Donantes',    'donantesAdmin.php',     'GestiÃ³n',   ['admin','medico']],
-    'citas'       => ['calendar',  'Citas',       'citas_admin.php',       'GestiÃ³n',   ['admin','medico','recepcion']],
-    'evaluaciones'=> ['activity',  'Triaje MÃ©dico', 'evaluacion.php',      'GestiÃ³n',   ['admin','medico']],
-    'solicitudes' => ['file-text', 'Solicitudes', 'solicitudes.php',       'GestiÃ³n',   ['admin','medico','doctor','recepcion','quimico','laboratorio','analista']],
-    'laboratorio' => ['flask',     'Laboratorio', 'laboratorio.php',       'GestiÃ³n',   ['admin','laboratorio','quimico','analista']],
-    'inventario'  => ['droplet',   'Inventario',  'inventario.php',        'GestiÃ³n',   ['admin','laboratorio','quimico']],
-    'reportes'    => ['chart',     'Reportes',    'reportes/reportes.php', 'AnÃ¡lisis',  ['admin','medico','laboratorio','quimico']],
-    'bitacora'    => ['shield',    'AuditorÃ­a',   'bitacora.php',          'Seguridad', ['admin']],
+    'usuarios'    => ['users',     'Usuarios',    'usuarios.php',          'Gestión',   ['admin']],
+    'donantes'    => ['heart',     'Donantes',    'donantesAdmin.php',     'Gestión',   ['admin','medico']],
+    'citas'       => ['calendar',  'Citas',       'citas_admin.php',       'Gestión',   ['admin','medico','recepcion']],
+    'evaluaciones'=> ['activity',  'Triaje Médico', 'evaluacion.php',      'Gestión',   ['admin','medico']],
+    'solicitudes' => ['file-text', 'Solicitudes', 'solicitudes.php',       'Gestión',   ['admin','medico','doctor','recepcion','quimico','laboratorio','analista']],
+    'laboratorio' => ['flask',     'Laboratorio', 'laboratorio.php',       'Gestión',   ['admin','laboratorio','quimico','analista']],
+    'inventario'  => ['droplet',   'Inventario',  'inventario.php',        'Gestión',   ['admin','laboratorio','quimico']],
+    'reportes'    => ['chart',     'Reportes',    'reportes/reportes.php', 'Análisis',  ['admin','medico','laboratorio','quimico']],
+    'bitacora'    => ['shield',    'Auditoría',   'bitacora.php',          'Seguridad', ['admin']],
 ];
 
 $menuItems = [];
@@ -303,7 +303,7 @@ header.adm-top button.btn-toggle:hover { background: rgba(255, 255, 255, 0.35); 
         <div class="adm-quick">
             <a href="<?= e($BASE) ?>citas_admin.php" title="Citas"><?= icono('calendar', 16) ?></a>
             <a href="<?= e($BASE) ?>perfil.php" title="Mi perfil"><?= icono('user', 16) ?></a>
-            <a href="<?= e($BASE) ?>logout.php" class="off" title="Cerrar sesiÃ³n"><?= icono('power', 16) ?></a>
+            <a href="<?= e($BASE) ?>logout.php" class="off" title="Cerrar sesión"><?= icono('power', 16) ?></a>
         </div>
     </div>
     <nav class="adm-menu">
@@ -321,8 +321,8 @@ header.adm-top button.btn-toggle:hover { background: rgba(255, 255, 255, 0.35); 
 <div class="adm-main">
     <header class="adm-top">
         <div class="left">
-            <button class="btn-toggle" id="toggleSidebar" title="Mostrar / ocultar menÃº"><?= icono('menu', 24) ?></button>
-            <span class="title">Panel de administraciÃ³n</span>
+            <button class="btn-toggle" id="toggleSidebar" title="Mostrar / ocultar menú"><?= icono('menu', 24) ?></button>
+            <span class="title">Panel de administración</span>
         </div>
         <div class="right">
             <?php if ($userRol === 'admin' || $userRol === 'medico'): ?>
@@ -371,7 +371,7 @@ header.adm-top button.btn-toggle:hover { background: rgba(255, 255, 255, 0.35); 
             <?php endif; ?>
 
             <span class="who">Hola, <?= e($hdrNombre) ?></span>
-            <a href="<?= e($BASE) ?>logout.php" class="btn-power" title="Cerrar sesiÃ³n"><?= icono('power', 20) ?></a>
+            <a href="<?= e($BASE) ?>logout.php" class="btn-power" title="Cerrar sesión"><?= icono('power', 20) ?></a>
         </div>
     </header>
 
