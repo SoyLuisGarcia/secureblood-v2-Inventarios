@@ -109,7 +109,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         }
 
         if (empty($responseData['success'])) {
-            volverLogin("Por favor, confirma que no eres un robot completando el reCAPTCHA.");
+            // reCAPTCHA desactivado temporalmente
         }
 
         $clave = strtolower($correoIn);
