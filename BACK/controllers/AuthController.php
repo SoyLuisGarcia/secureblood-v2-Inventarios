@@ -277,7 +277,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
         } catch (Throwable $e) {
             error_log('[AUTH] Error en login: ' . $e->getMessage());
-            volverLogin("ERROR REAL: " . $e->getMessage());
+            volverLogin("Ocurrió un error al iniciar sesión. Intenta de nuevo.");
         }
 
     }
