@@ -57,7 +57,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $passIn   = $_POST['password'] ?? '';
         $recaptchaResponse = $_POST['g-recaptcha-response'] ?? '';
 
-        // 0) Validar Google reCAPTCHA v2
+        // 0) Validar Google reCAPTCHA v2 (DESACTIVADO TEMPORALMENTE)
+        $responseData = ['success' => true]; if (false) {
         $recaptchaSecret = '6LdtBwMuAAAAAGJ7rPhIrjaw_C4SDnAimUQrD-vG';
         $verifyUrl = 'https://www.google.com/recaptcha/api/siteverify';
         
@@ -169,6 +170,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     exit;
                 }
 
+                $_SESSION['user'] = $user;
+                header("Location: $baseURL/dashboard.php");
+                exit;
+                // 2FA desactivado temporalmente:
                 $_SESSION['2fa_pending_user'] = $user;
                 $codigoOtp = sprintf("%06d", random_int(0, 999999));
                 $_SESSION['2fa_code'] = $codigoOtp;

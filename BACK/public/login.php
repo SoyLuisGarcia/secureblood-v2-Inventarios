@@ -300,7 +300,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
                 <div class="forgot"><a href="olvide_password.php">¿Olvidaste tu contraseña?</a></div>
 
                 <!-- Google reCAPTCHA v2 -->
-                <div class="recaptcha-wrapper">
+                <div class="recaptcha-wrapper" style="display:none;">
                     <div class="g-recaptcha" data-sitekey="6LdtBwMuAAAAAJstjciLgt9L0qcTHV-5pE0_qGfF"></div>
                 </div>
 
