@@ -119,15 +119,15 @@ $etiquetasRol = [
 $rolFormateado = $etiquetasRol[$userRol] ?? ucfirst($userRol);
 
 $todosMenu = [
-    'dashboard'   => ['grid',      'Dashboard',   'dashboard_admin.php',   'Principal', ['admin','medico','laboratorio']],
-    'usuarios'    => ['users',     'Usuarios',    'usuarios.php',          'Gestión',   ['admin']],
+    'dashboard'   => ['grid',      'Dashboard',   'dashboard_admin.php',   'Principal', ['admin','administrador','almacen','responsable_unidad','personal_unidad','consulta','medico','laboratorio']],
+    'usuarios'    => ['users',     'Usuarios',    'usuarios.php',          'Gestión',   ['admin','administrador']],
     'donantes'    => ['heart',     'Donantes',    'donantesAdmin.php',     'Gestión',   ['admin','medico']],
     'citas'       => ['calendar',  'Citas',       'citas_admin.php',       'Gestión',   ['admin','medico','recepcion']],
     'evaluaciones'=> ['activity',  'Triaje Médico', 'evaluacion.php',      'Gestión',   ['admin','medico']],
-    'solicitudes' => ['file-text', 'Solicitudes', 'solicitudes.php',       'Gestión',   ['admin','medico','doctor','recepcion','quimico','laboratorio','analista']],
+    'solicitudes' => ['file-text', 'Solicitudes', 'solicitudes.php',       'Gestión',   ['admin','administrador','almacen','responsable_unidad','personal_unidad','consulta','medico','doctor','recepcion','quimico','laboratorio','analista']],
     'laboratorio' => ['flask',     'Laboratorio', 'laboratorio.php',       'Gestión',   ['admin','laboratorio','quimico','analista']],
-    'inventario'  => ['droplet',   'Inventario',  'inventario.php',        'Gestión',   ['admin','laboratorio','quimico']],
-    'reportes'    => ['chart',     'Reportes',    'reportes/reportes.php', 'Análisis',  ['admin','medico','laboratorio','quimico']],
+    'inventario'  => ['droplet',   'Inventario',  'inventario.php',        'Gestión',   ['admin','administrador','almacen','responsable_unidad','personal_unidad','consulta','laboratorio','quimico']],
+    'reportes'    => ['chart',     'Reportes',    'reportes/reportes.php', 'Análisis',  ['admin','administrador','almacen','responsable_unidad','personal_unidad','consulta','medico','laboratorio','quimico']],
     'bitacora'    => ['shield',    'Auditoría',   'bitacora.php',          'Seguridad', ['admin']],
 ];
 
