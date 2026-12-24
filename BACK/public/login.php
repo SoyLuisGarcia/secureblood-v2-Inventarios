@@ -54,7 +54,17 @@ if (!empty($_SESSION['bloqueado'])) { unset($_SESSION['bloqueado']); }
 <!-- Google reCAPTCHA v2 API -->
 <script src="https://www.google.com/recaptcha/api.js" async defer></script>
 <style>
-:root{--red:#c1121f;--red-dark:#8f0d1f;--red-light:#e63946;--red-soft:#fdecee;--ink:#2b2d42;--muted:#6c757d;--bg:#fbf7f6}
+/* :root{--red:#c1121f;--red-dark:#8f0d1f;--red-light:#e63946;--red-soft:#fdecee;--ink:#2b2d42;--muted:#6c757d;--bg:#fbf7f6} color rojo anterior*/
+:root {
+    --red: #368F91;
+    --red-dark: #368F91;
+    --red-light: #4BAFB0;
+    --red-soft: #D0F8F0;
+
+    --ink: #2b2d42;
+    --muted: #6c757d;
+    --bg: #fbf7f6;
+}
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);background:var(--bg)}
 a{text-decoration:none;color:inherit}
