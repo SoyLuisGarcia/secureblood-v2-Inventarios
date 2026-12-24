@@ -276,7 +276,7 @@ require_once __DIR__ . "/layout/header.php";
     <h2 class="dash-section-title">Resumen Operativo</h2>
     <div class="dash-stats-grid">
         
-        <?php if (in_array($rolUser, ['admin', 'administrador'], true)): ?>
+        <?php if (in_array($rolUser, ['admin'], true)): ?>
             <div class="dash-stat-card">
                 <div class="dash-stat-info">
                     <div class="num"><?= $totalUsuarios ?></div>
@@ -410,7 +410,7 @@ require_once __DIR__ . "/layout/header.php";
             </a>
         <?php endif; ?>
 
-        <?php if (in_array($rolUser, ['admin', 'administrador', 'almacen', 'responsable_unidad', 'personal_unidad', 'consulta', 'laboratorio', 'medico'], true)): ?>
+        <?php if (in_array($rolUser, ['admin', 'laboratorio', 'medico'], true)): ?>
             <a href="laboratorio.php" class="dash-module-card" style="--c:#059669">
                 <div class="dash-module-icon"><?= icono('flask', 26) ?></div>
                 <div class="dash-module-text">
@@ -431,7 +431,7 @@ require_once __DIR__ . "/layout/header.php";
         <?php endif; ?>
 
         <!-- ================= FILA 2: ADMINISTRACIÓN Y NORMATIVA ================= -->
-        <?php if (in_array($rolUser, ['admin', 'administrador'], true)): ?>
+        <?php if (in_array($rolUser, ['admin'], true)): ?>
             <a href="usuarios.php" class="dash-module-card" style="--c:#0284c7">
                 <div class="dash-module-icon"><?= icono('users', 26) ?></div>
                 <div class="dash-module-text">
@@ -451,7 +451,7 @@ require_once __DIR__ . "/layout/header.php";
             </a>
         <?php endif; ?>
 
-        <?php if (in_array($rolUser, ['admin', 'administrador', 'almacen', 'responsable_unidad', 'personal_unidad', 'consulta', 'laboratorio', 'medico'], true)): ?>
+        <?php if (in_array($rolUser, ['admin', 'laboratorio', 'medico'], true)): ?>
             <a href="reportes/reportes.php" class="dash-module-card" style="--c:#475569">
                 <div class="dash-module-icon"><?= icono('chart', 26) ?></div>
                 <div class="dash-module-text">
