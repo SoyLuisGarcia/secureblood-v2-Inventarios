@@ -37,7 +37,7 @@ try {
     $unidades = $db->query("SELECT id, codigo, nombre, tipo FROM unidades WHERE activo = 1 ORDER BY id ASC")->fetchAll(PDO::FETCH_ASSOC);
 } catch (Throwable $ex) { $unidades = []; }
 
-$rolesValidos = ['administrador', 'almacen', 'responsable_unidad', 'personal_unidad', 'consulta', 'admin', 'usuario', 'recepcion', 'medico', 'laboratorio'];
+$rolesValidos = ['administrador', 'almacen', 'gestor', 'responsable_unidad', 'personal_unidad', 'consulta', 'admin', 'usuario', 'recepcion', 'medico', 'laboratorio'];
 
 // Determinar el rol actual
 $rolActual = strtolower(trim($user['rol'] ?? ($user['permiso'] ?? 'usuario')));
@@ -372,6 +372,7 @@ require "layout/header.php";
                 'admin'              => ['admin',       'Administrador'],
                 'administrador'      => ['admin',       'Administrador'],
                 'almacen'            => ['laboratorio', 'Almacén'],
+                'gestor'             => ['laboratorio', 'Gestor de unidad'],
                 'responsable_unidad' => ['medico',      'Responsable de unidad'],
                 'personal_unidad'    => ['recepcion',   'Personal de unidad'],
                 'consulta'           => ['usuario',     'Consulta'],

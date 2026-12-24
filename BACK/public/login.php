@@ -16,12 +16,16 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-i
 // Si ya inició sesión, lo evaluamos según su rol y lo enviamos a su módulo específico
 if (!empty($_SESSION['user'])) {
     $rol = strtolower(trim($_SESSION['user']['rol'] ?? ($_SESSION['user']['permiso'] ?? 'usuario')));
-    if (in_array($rol, ['admin', 'medico', 'laboratorio', 'recepcion'], true)) {
+    if (in_array($rol, ['admin', 'medico', 'laboratorio', 'recepcion', 'gestor'], true)) {
         if ($rol === 'laboratorio') {
             $destino = 'laboratorio.php';
         } elseif ($rol === 'recepcion') {
             $destino = 'citas_admin.php';
-        } else {
+            
+        }elseif ($rol === 'gestor') {
+            $destino = 'gestion_usuarios.php';
+        } 
+        else {
             $destino = 'dashboard_admin.php';
         }
     } else {

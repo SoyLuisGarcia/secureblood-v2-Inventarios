@@ -157,6 +157,13 @@ if (!function_exists('esAlmacen')) {
     }
 }
 
+if (!function_exists('esGestor')) {
+    function esGestor() {
+        return in_array(obtenerRolUsuario(), ['admin', 'administrador', 'gestor'], true);
+    }
+}
+
+
 if (!function_exists('esResponsableUnidad')) {
     function esResponsableUnidad() {
         return in_array(obtenerRolUsuario(), ['admin', 'administrador', 'responsable_unidad'], true);
