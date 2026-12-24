@@ -122,10 +122,26 @@ $unidades = $db->query("SELECT id, codigo, nombre, tipo FROM unidades WHERE acti
 $insumos  = $db->query("SELECT id, clave, nombre, unidad_medida FROM insumos WHERE activo = 1 ORDER BY nombre ASC")->fetchAll(PDO::FETCH_ASSOC);
 $lotes    = $db->query("SELECT l.id, l.insumo_id, l.numero_lote, l.fecha_caducidad, COALESCE(e.cantidad,0) AS stock FROM insumo_lotes l LEFT JOIN existencias e ON e.lote_id = l.id AND e.unidad_id = {$idCentral} WHERE COALESCE(e.cantidad,0) > 0 ORDER BY l.fecha_caducidad ASC")->fetchAll(PDO::FETCH_ASSOC);
 
-$stockCentralTotal = (int)$db->query("SELECT COALESCE(SUM(e.cantidad),0) FROM existencias e INNER JOIN unidades u ON u.id=e.unidad_id WHERE u.tipo='central'")->fetchColumn();
-$enTransitoTotal   = (int)$db->query("SELECT COUNT(*) FROM envios WHERE estado='en_transito'")->fetchColumn();
-$stockUnidades     = (int)$db->query("SELECT COALESCE(SUM(e.cantidad),0) FROM existencias e INNER JOIN unidades u ON u.id=e.unidad_id WHERE u.tipo='hospital'")->fetchColumn();
-$porCaducar        = (int)$db->query("SELECT COUNT(*) FROM insumo_lotes l INNER JOIN existencias e ON e.lote_id=l.id WHERE e.cantidad>0 AND l.fecha_caducidad IS NOT NULL AND l.fecha_caducidad <= DATE_ADD(CURDATE(), INTERVAL 60 DAY)")->fetchColumn();
+$whereKpi = $filtroUnidad > 0 ? "AND e.unidad_id = " . (int)$filtroUnidad : "";
+function sumarCategoria($db, $likeSql, $whereKpi) {
+    try {
+        return (int)$db->query("
+            SELECT COALESCE(SUM(e.cantidad), 0)
+            FROM existencias e
+            INNER JOIN insumos i ON i.id = e.insumo_id
+            WHERE i.activo = 1 {$whereKpi} AND ({$likeSql})
+        ")->fetchColumn();
+    } catch (Exception $e) {
+        return 0;
+    }
+}
+
+$totContraste  = sumarCategoria($db, "i.categoria LIKE '%contraste%' OR i.nombre LIKE '%contraste%' OR i.nombre LIKE '%350mg%' OR i.nombre LIKE '%320mg%' OR i.nombre LIKE '%370mg%'", $whereKpi);
+$totJeringas   = sumarCategoria($db, "i.categoria LIKE '%jeringa%' OR i.nombre LIKE '%jeringa%' OR i.nombre LIKE '%medrad%'", $whereKpi);
+$totConectorY  = sumarCategoria($db, "i.nombre LIKE '%conector y%' OR i.nombre LIKE '%c.y%' OR i.clave LIKE '%CY%'", $whereKpi);
+$totConectorT  = sumarCategoria($db, "i.nombre LIKE '%conector t%' OR i.nombre LIKE '%c.t%' OR i.clave LIKE '%CT%'", $whereKpi);
+$totConectores = $totConectorY + $totConectorT;
+$totGadolinio  = sumarCategoria($db, "i.categoria LIKE '%gadolin%' OR i.nombre LIKE '%gadolin%'", $whereKpi);
 
 // Listado de existencias (FEFO)
 $whereEx = $filtroUnidad > 0 ? "WHERE e.unidad_id = " . (int)$filtroUnidad : "";
@@ -191,21 +207,45 @@ require_once __DIR__ . "/layout/header.php";
     <?php if ($err): ?><div class="alert-err"><?= htmlspecialchars($err) ?></div><?php endif; ?>
 
     <div class="inv-kpis">
-        <div class="inv-kpi" style="border-top-color:#0284c7;">
-            <div class="n"><?= $stockCentralTotal ?></div>
-            <div class="l">Stock en Almacén Central</div>
+        <div class="inv-kpi" style="border-top-color:#0891b2;display:flex;justify-content:space-between;align-items:center;">
+            <div>
+                <div class="n"><?= $totContraste ?></div>
+                <div class="l">Medios de contraste</div>
+            </div>
+            <div style="width:42px;height:42px;border-radius:10px;background:#ecfeff;color:#0891b2;display:flex;align-items:center;justify-content:center;">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
+            </div>
         </div>
-        <div class="inv-kpi" style="border-top-color:#7c3aed;">
-            <div class="n"><?= $enTransitoTotal ?></div>
-            <div class="l">Envíos en Tránsito</div>
+
+        <div class="inv-kpi" style="border-top-color:#0e7490;display:flex;justify-content:space-between;align-items:center;">
+            <div>
+                <div class="n"><?= $totJeringas ?></div>
+                <div class="l">Jeringas</div>
+            </div>
+            <div style="width:42px;height:42px;border-radius:10px;background:#ecfeff;color:#0e7490;display:flex;align-items:center;justify-content:center;">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m18 2 4 4"/><path d="m17 7 3-3"/><path d="M19 9 8.7 19.3c-1 1-2.5 1-3.4 0l-.6-.6c-1-1-1-2.5 0-3.4L15 5"/><path d="m9 11 4 4"/><path d="m5 19-3 3"/></svg>
+            </div>
         </div>
-        <div class="inv-kpi" style="border-top-color:#059669;">
-            <div class="n"><?= $stockUnidades ?></div>
-            <div class="l">Stock en Unidades Hospitalarias</div>
+
+        <div class="inv-kpi" style="border-top-color:#475569;display:flex;justify-content:space-between;align-items:center;">
+            <div>
+                <div class="n"><?= $totConectores ?></div>
+                <div class="l">Conectores</div>
+                <div style="font-size:11.5px;color:#64748b;margin-top:3px;font-weight:600;">Y: <?= $totConectorY ?> &nbsp;·&nbsp; T: <?= $totConectorT ?></div>
+            </div>
+            <div style="width:42px;height:42px;border-radius:10px;background:#f1f5f9;color:#475569;display:flex;align-items:center;justify-content:center;">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7"/><line x1="6" y1="9" x2="6" y2="21"/></svg>
+            </div>
         </div>
-        <div class="inv-kpi" style="border-top-color:#d97706;">
-            <div class="n"><?= $porCaducar ?></div>
-            <div class="l">Lotes por Caducar (60 días)</div>
+
+        <div class="inv-kpi" style="border-top-color:#0f766e;display:flex;justify-content:space-between;align-items:center;">
+            <div>
+                <div class="n"><?= $totGadolinio ?></div>
+                <div class="l">Gadolinio</div>
+            </div>
+            <div style="width:42px;height:42px;border-radius:10px;background:#f0fdfa;color:#0f766e;display:flex;align-items:center;justify-content:center;">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 3h6"/><path d="M10 3v6.2L4.2 19a2 2 0 0 0 1.7 3h12.2a2 2 0 0 0 1.7-3L14 9.2V3"/></svg>
+            </div>
         </div>
     </div>
 
