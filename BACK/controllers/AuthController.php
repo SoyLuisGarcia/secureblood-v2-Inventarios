@@ -174,9 +174,22 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 }
 
                 $_SESSION['user'] = $user;
-                    $_SESSION['unidad_id'] = isset($user['unidad_id']) && $user['unidad_id'] !== null ? (int)$user['unidad_id'] : 1;
-                    $_SESSION['rol'] = $user['rol'] ?? 'consulta';
-                header("Location: $baseURL/dashboard.php");
+                $_SESSION['unidad_id'] = isset($user['unidad_id']) && $user['unidad_id'] !== null ? (int)$user['unidad_id'] : 1;
+                $_SESSION['rol'] = $user['rol'] ?? 'consulta';
+
+                sg_registrar_bitacora($db, $correoIn, 'LOGIN_EXITO', 'Inicio de sesión exitoso', $user['id'], $user['rol']);
+
+                if (in_array($rolBD, ['admin', 'administrador', 'almacen', 'responsable_unidad', 'personal_unidad', 'consulta', 'medico', 'doctor', 'laboratorio', 'recepcion'], true)) {
+                    if ($rolBD === 'laboratorio') {
+                        header("Location: $baseURL/laboratorio.php");
+                    } elseif ($rolBD === 'recepcion') {
+                        header("Location: $baseURL/citas_admin.php");
+                    } else {
+                        header("Location: $baseURL/dashboard_admin.php");
+                    }
+                } else {
+                    header("Location: $baseURL/dashboard.php");
+                }
                 exit;
                 // 2FA desactivado temporalmente:
                 $_SESSION['2fa_pending_user'] = $user;
