@@ -288,49 +288,49 @@ require "layout/header.php";
             <div class="field">
                 <label class="lbl">Tipo de acceso / Rol hospitalario *</label>
                 <div class="roles">
-                    
-                    <label class="role">
-                        <input type="radio" name="rol" value="usuario" <?= $rolActual === 'usuario' ? 'checked' : '' ?> <?= $esYo ? 'disabled' : '' ?>>
-                        <div class="box">
-                            <div class="ic"><?= icono('user', 22) ?></div>
-                            <b>Usuario</b>
-                            <small>Paciente o donante. Agenda citas y consulta su historial.</small>
-                        </div>
-                    </label>
 
                     <label class="role">
-                        <input type="radio" name="rol" value="recepcion" <?= $rolActual === 'recepcion' ? 'checked' : '' ?> <?= $esYo ? 'disabled' : '' ?>>
-                        <div class="box">
-                            <div class="ic"><?= icono('calendar', 22) ?></div>
-                            <b>Recepción</b>
-                            <small>Atención en ventanilla. Escanea pases QR y confirma asistencias.</small>
-                        </div>
-                    </label>
-
-                    <label class="role">
-                        <input type="radio" name="rol" value="medico" <?= $rolActual === 'medico' ? 'checked' : '' ?> <?= $esYo ? 'disabled' : '' ?>>
-                        <div class="box">
-                            <div class="ic"><?= icono('heart', 22) ?></div>
-                            <b>Médico</b>
-                            <small>Consultorio clínico. Registra valoración física y dictamen.</small>
-                        </div>
-                    </label>
-
-                    <label class="role">
-                        <input type="radio" name="rol" value="laboratorio" <?= $rolActual === 'laboratorio' ? 'checked' : '' ?> <?= $esYo ? 'disabled' : '' ?>>
-                        <div class="box">
-                            <div class="ic"><?= icono('flask', 22) ?></div>
-                            <b>Laboratorio</b>
-                            <small>Serología y fraccionamiento. Analiza 6 marcadores y gestiona FEFO.</small>
-                        </div>
-                    </label>
-
-                    <label class="role">
-                        <input type="radio" name="rol" value="admin" <?= $rolActual === 'admin' ? 'checked' : '' ?> <?= $esYo ? 'disabled' : '' ?>>
+                        <input type="radio" name="rol" value="administrador" <?= in_array($rolActual, ['admin','administrador'], true) ? 'checked' : '' ?> <?= $esYo ? 'disabled' : '' ?>>
                         <div class="box">
                             <div class="ic"><?= icono('settings', 22) ?></div>
                             <b>Administrador</b>
-                            <small>Director Médico o Superusuario. Control global y reportes.</small>
+                            <small>Control global del sistema, usuarios, unidades y reportes.</small>
+                        </div>
+                    </label>
+
+                    <label class="role">
+                        <input type="radio" name="rol" value="almacen" <?= $rolActual === 'almacen' ? 'checked' : '' ?> <?= $esYo ? 'disabled' : '' ?>>
+                        <div class="box">
+                            <div class="ic"><?= icono('box', 22) ?></div>
+                            <b>Almacén</b>
+                            <small>Gestiona entradas, lotes, autorización y envíos desde Almacén Central.</small>
+                        </div>
+                    </label>
+
+                    <label class="role">
+                        <input type="radio" name="rol" value="responsable_unidad" <?= $rolActual === 'responsable_unidad' ? 'checked' : '' ?> <?= $esYo ? 'disabled' : '' ?>>
+                        <div class="box">
+                            <div class="ic"><?= icono('user', 22) ?></div>
+                            <b>Responsable de unidad</b>
+                            <small>Solicita insumos, confirma recepciones y supervisa su hospital.</small>
+                        </div>
+                    </label>
+
+                    <label class="role">
+                        <input type="radio" name="rol" value="personal_unidad" <?= $rolActual === 'personal_unidad' ? 'checked' : '' ?> <?= $esYo ? 'disabled' : '' ?>>
+                        <div class="box">
+                            <div class="ic"><?= icono('user', 22) ?></div>
+                            <b>Personal de unidad</b>
+                            <small>Registra atenciones, consumos y consulta existencias de su unidad.</small>
+                        </div>
+                    </label>
+
+                    <label class="role">
+                        <input type="radio" name="rol" value="consulta" <?= $rolActual === 'consulta' ? 'checked' : '' ?> <?= $esYo ? 'disabled' : '' ?>>
+                        <div class="box">
+                            <div class="ic"><?= icono('eye', 22) ?></div>
+                            <b>Consulta</b>
+                            <small>Solo lectura para revisar existencias, movimientos y reportes.</small>
                         </div>
                     </label>
 
@@ -369,7 +369,12 @@ require "layout/header.php";
         
         <?php 
             $badgeMap = [
-                'admin'       => ['admin',       'Administrador'],
+                'admin'              => ['admin',       'Administrador'],
+                'administrador'      => ['admin',       'Administrador'],
+                'almacen'            => ['laboratorio', 'Almacén'],
+                'responsable_unidad' => ['medico',      'Responsable de unidad'],
+                'personal_unidad'    => ['recepcion',   'Personal de unidad'],
+                'consulta'           => ['usuario',     'Consulta'],
                 'medico'      => ['medico',      'Médico Evaluador'],
                 'laboratorio' => ['laboratorio', 'Laboratorio / Químico'],
                 'recepcion'   => ['recepcion',   'Recepción'],

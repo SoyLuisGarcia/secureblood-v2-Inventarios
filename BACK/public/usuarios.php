@@ -17,7 +17,7 @@ $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_SILENT);
 
 // AUTO-REPARACIÓN PREVENTIVA: Columna rol
 try {
-    if (!$db->query("SHOW COLUMNS FROM users LIKE 'rol'")->fetch()) {
+    if (!$db->query("SHOW COLUMNS FROM users LEFT JOIN unidades un ON un.id = users.unidad_id LIKE 'rol'")->fetch()) {
         $db->exec("ALTER TABLE users ADD COLUMN rol VARCHAR(50) DEFAULT 'usuario'");
     }
 } catch (Throwable $ex) {}
@@ -40,7 +40,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['accion'] ?? '') === 'elimi
     } elseif ($uid > 0) {
         try {
             // Arquitectura PDO pura con sentencias preparadas
-            $st = $db->prepare("DELETE FROM users WHERE id = :id");
+            $st = $db->prepare("DELETE FROM users LEFT JOIN unidades un ON un.id = users.unidad_id WHERE id = :id");
             $st->execute([':id' => $uid]);
             
             $_SESSION['flash'] = $st->rowCount()
@@ -55,7 +55,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['accion'] ?? '') === 'elimi
     exit;
 }
 
-$users = $db->query("SELECT * FROM users ORDER BY id DESC")->fetchAll(PDO::FETCH_ASSOC);
+$users = $db->query("SELECT users.*, un.codigo AS unidad_codigo, un.nombre AS unidad_nombre FROM users LEFT JOIN unidades un ON un.id = users.unidad_id ORDER BY id DESC")->fetchAll(PDO::FETCH_ASSOC);
 
 $flash = $_SESSION['flash'] ?? null;
 unset($_SESSION['flash']);
@@ -217,7 +217,7 @@ require "layout/header.php";
                 <th>Nombre</th>
                 <th>Correo</th>
                 <th>Teléfono</th>
-                <th>Rol / Permiso</th>
+                <th>Unidad</th><th>Rol / Permiso</th>
                 <th>Acciones</th>
             </tr>
         </thead>
