@@ -333,7 +333,7 @@ require_once __DIR__ . "/layout/header.php";
     <!-- SECCIÓN MÓDULOS -->
     <h2 class="dash-section-title">Módulos del Sistema</h2>
     <div class="dash-modules-grid">
-                <!-- ================= MÓDULOS PRINCIPALES (INVENTARIOS)
+                <!-- ================= MÓDULOS PRINCIPALES (INVENTARIOS) ================= -->
 <?php if (in_array($rolUser, ['admin', 'administrador', 'almacen', 'responsable_unidad', 'personal_unidad', 'consulta'], true)): ?>
             <a href="inventario.php" class="dash-module-card" style="--c:#0284c7">
                 <div class="dash-module-icon"><?= icono('droplet', 24) ?></div>
