@@ -315,7 +315,7 @@ require_once __DIR__ . "/layout/header.php";
             </div>
         <?php endif; ?>
 
-        <?php if (in_array($rolUser, ['admin', 'laboratorio', 'medico'], true)): ?>
+        <?php if (in_array($rolUser, ['admin', 'administrador', 'almacen', 'responsable_unidad', 'personal_unidad', 'consulta', 'laboratorio', 'medico'], true)): ?>
             <div class="dash-stat-card">
                 <div class="dash-stat-info">
                     <div class="num"><?= $totalInventario ?></div>
@@ -333,6 +333,59 @@ require_once __DIR__ . "/layout/header.php";
     <!-- SECCIÓN MÓDULOS -->
     <h2 class="dash-section-title">Módulos del Sistema</h2>
     <div class="dash-modules-grid">
+        <!-- ================= MÓDULOS DE ALMACÉN (GOBIERNO / INVENTARIOS) ================= -->
+        <?php if (in_array($rolUser, ['admin', 'administrador', 'almacen', 'consulta'], true)): ?>
+            <a href="inventario.php" class="dash-module-card" style="--c:#0284c7">
+                <div class="dash-module-icon"><?= icono('droplet', 26) ?></div>
+                <div class="dash-module-text">
+                    <div class="dash-module-title">Gestión de Stock (Almacén)</div>
+                    <div class="dash-module-desc">Registro, control de existencias y alertas de insumos en almacén central.</div>
+                </div>
+            </a>
+
+            <a href="solicitudes.php" class="dash-module-card" style="--c:#d97706">
+                <div class="dash-module-icon"><?= icono('file-text', 26) ?></div>
+                <div class="dash-module-text">
+                    <div class="dash-module-title">Solicitudes de Insumos</div>
+                    <div class="dash-module-desc">Revisión, autorización o rechazo de requerimientos hospitalarios.</div>
+                </div>
+            </a>
+
+            <a href="solicitudes.php" class="dash-module-card" style="--c:#059669">
+                <div class="dash-module-icon"><?= icono('download', 26) ?></div>
+                <div class="dash-module-text">
+                    <div class="dash-module-title">Envíos y Comprobantes</div>
+                    <div class="dash-module-desc">Emisión de tickets de envío con folio, cantidades y trazabilidad.</div>
+                </div>
+            </a>
+        <?php endif; ?>
+
+        <!-- ================= MÓDULOS DE UNIDADES HOSPITALARIAS ================= -->
+        <?php if (in_array($rolUser, ['admin', 'administrador', 'almacen', 'responsable_unidad', 'personal_unidad', 'consulta'], true)): ?>
+            <a href="inventario.php" class="dash-module-card" style="--c:#0f766e">
+                <div class="dash-module-icon"><?= icono('grid', 26) ?></div>
+                <div class="dash-module-text">
+                    <div class="dash-module-title">Stock Local por Unidad</div>
+                    <div class="dash-module-desc">Consulta y control de existencias asignadas a unidades hospitalarias.</div>
+                </div>
+            </a>
+
+            <a href="solicitudes.php" class="dash-module-card" style="--c:#7c3aed">
+                <div class="dash-module-icon"><?= icono('calendar', 26) ?></div>
+                <div class="dash-module-text">
+                    <div class="dash-module-title">Envío de Solicitudes (Unidad)</div>
+                    <div class="dash-module-desc">Seguimiento de solicitudes de abastecimiento enviadas por hospitales.</div>
+                </div>
+            </a>
+
+            <a href="reportes/reportes.php" class="dash-module-card" style="--c:#475569">
+                <div class="dash-module-icon"><?= icono('chart', 26) ?></div>
+                <div class="dash-module-text">
+                    <div class="dash-module-title">Estadísticas y Consumo Local</div>
+                    <div class="dash-module-desc">Indicadores de insumos, reportes ejecutivos y consumo por unidad.</div>
+                </div>
+            </a>
+        <?php endif; ?>
         
         <!-- ================= FILA 1: FLUJO OPERATIVO Y CLÍNICO ================= -->
         <?php if (in_array($rolUser, ['admin', 'medico'], true)): ?>
@@ -357,7 +410,7 @@ require_once __DIR__ . "/layout/header.php";
             </a>
         <?php endif; ?>
 
-        <?php if (in_array($rolUser, ['admin', 'laboratorio', 'medico'], true)): ?>
+        <?php if (in_array($rolUser, ['admin', 'administrador', 'almacen', 'responsable_unidad', 'personal_unidad', 'consulta', 'laboratorio', 'medico'], true)): ?>
             <a href="laboratorio.php" class="dash-module-card" style="--c:#059669">
                 <div class="dash-module-icon"><?= icono('flask', 26) ?></div>
                 <div class="dash-module-text">
@@ -398,7 +451,7 @@ require_once __DIR__ . "/layout/header.php";
             </a>
         <?php endif; ?>
 
-        <?php if (in_array($rolUser, ['admin', 'laboratorio', 'medico'], true)): ?>
+        <?php if (in_array($rolUser, ['admin', 'administrador', 'almacen', 'responsable_unidad', 'personal_unidad', 'consulta', 'laboratorio', 'medico'], true)): ?>
             <a href="reportes/reportes.php" class="dash-module-card" style="--c:#475569">
                 <div class="dash-module-icon"><?= icono('chart', 26) ?></div>
                 <div class="dash-module-text">
