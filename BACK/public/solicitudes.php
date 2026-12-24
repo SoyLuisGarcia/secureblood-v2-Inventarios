@@ -11,8 +11,8 @@ require_once "../config/database.php";
 $rolUser = strtolower(trim($_SESSION['user']['rol'] ?? ($_SESSION['user']['permiso'] ?? 'usuario')));
 
 // ROLES PERMITIDOS PARA ACCEDER AL MÓDULO DE SOLICITUDES (NOM-253-SSA1-2012)
-if (!in_array($rolUser, ['admin', 'medico', 'doctor', 'recepcion', 'quimico', 'laboratorio', 'analista'], true)) {
-    header("Location: dashboard.php");
+if (!in_array($rolUser, ['admin', 'administrador', 'almacen', 'responsable_unidad', 'personal_unidad', 'consulta', 'medico', 'doctor', 'recepcion', 'quimico', 'laboratorio', 'analista'], true)) {
+    header("Location: dashboard_admin.php");
     exit;
 }
 

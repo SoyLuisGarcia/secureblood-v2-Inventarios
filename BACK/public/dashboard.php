@@ -141,9 +141,7 @@ if ($donaciones >= 5) {
     $progreso     = 40;
 }
 
-$stmt = $conexion->prepare("SELECT * FROM citas WHERE user_id = ? ORDER BY fecha DESC LIMIT 5");
-
-$historial = $stmt->fetchAll(PDO::FETCH_ASSOC);
+$historial = [];
 
 // NOTICIAS PARA EL CARRUSEL
 $noticias = [
