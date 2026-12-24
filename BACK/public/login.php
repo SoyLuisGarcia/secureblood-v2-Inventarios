@@ -54,7 +54,7 @@ if (!empty($_SESSION['bloqueado'])) { unset($_SESSION['bloqueado']); }
 <!-- Google reCAPTCHA v2 API -->
 <script src="https://www.google.com/recaptcha/api.js" async defer></script>
 <style>
-/* :root{--red:#c1121f;--red-dark:#8f0d1f;--red-light:#e63946;--red-soft:#fdecee;--ink:#2b2d42;--muted:#6c757d;--bg:#fbf7f6} */
+/* :root{--red:#c1121f;--red-dark:#8f0d1f;--red-light:#e63946;--red-soft:#fdecee;--ink:#2b2d42;--muted:#6c757d;--bg:#fbf7f6} color rojo anterior*/
 :root {
     --red: #368F91;
     --red-dark: #368F91;
