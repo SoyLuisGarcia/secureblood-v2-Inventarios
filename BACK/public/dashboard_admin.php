@@ -267,70 +267,71 @@ require_once __DIR__ . "/layout/header.php";
             <?= icono('activity', 40) ?>
         </div>
         <div class="text-banner">
-            <h1>Centro Operativo - Banco de Sangre</h1>
-            <p>Monitoreo en tiempo real de inventario, donantes y flujo clínico.</p>
+            <h1>Control Operativo de Inventarios ATR</h1>
+            <p>Monitoreo en tiempo real de almacén central, envíos y unidades hospitalarias.</p>
         </div>
     </div>
 
     <!-- SECCIÓN ESTADÍSTICAS -->
-    <h2 class="dash-section-title">Resumen Operativo</h2>
+        <h2 class="dash-section-title">Resumen Operativo</h2>
     <div class="dash-stats-grid">
-        
-        <?php if (in_array($rolUser, ['admin'], true)): ?>
+        <?php if (in_array($rolUser, ['admin', 'administrador', 'almacen', 'consulta'], true)): ?>
             <div class="dash-stat-card">
                 <div class="dash-stat-info">
-                    <div class="num"><?= $totalUsuarios ?></div>
-                    <div class="lbl">Personal</div>
-                    <div class="sub">Cuentas activas</div>
+                    <div class="num"><?= $stockCentral ?></div>
+                    <div class="lbl">Almacén Central</div>
+                    <div class="sub">Unidades disponibles</div>
                 </div>
-                <div class="dash-stat-icon icon-blue">
-                    <?= icono('users', 32) ?>
-                </div>
+                <div class="dash-stat-icon" style="color:#0284c7;background:#e0f2fe;"><?= icono('droplet', 28) ?></div>
             </div>
-        <?php endif; ?>
 
-        <?php if (in_array($rolUser, ['admin', 'medico'], true)): ?>
             <div class="dash-stat-card">
                 <div class="dash-stat-info">
-                    <div class="num"><?= $totalDonantes ?></div>
-                    <div class="lbl">Donantes</div>
-                    <div class="sub">Registros históricos</div>
+                    <div class="num"><?= $enviosTransito ?></div>
+                    <div class="lbl">En Tránsito</div>
+                    <div class="sub">Envíos por confirmar</div>
                 </div>
-                <div class="dash-stat-icon icon-red">
-                    <?= icono('heart', 32) ?>
-                </div>
+                <div class="dash-stat-icon" style="color:#7c3aed;background:#ede9fe;"><?= icono('download', 28) ?></div>
             </div>
-        <?php endif; ?>
 
-        <?php if (in_array($rolUser, ['admin', 'medico'], true)): ?>
             <div class="dash-stat-card">
                 <div class="dash-stat-info">
-                    <div class="num"><?= $citasPendientes ?></div>
-                    <div class="lbl">En Espera</div>
-                    <div class="sub">Citas por confirmar</div>
+                    <div class="num"><?= $solPendientes ?></div>
+                    <div class="lbl">Solicitudes</div>
+                    <div class="sub">Pendientes de revisión</div>
                 </div>
-                <div class="dash-stat-icon icon-orange">
-                    <?= icono('clock', 32) ?>
-                </div>
+                <div class="dash-stat-icon" style="color:#d97706;background:#fef3c7;"><?= icono('file-text', 28) ?></div>
             </div>
-        <?php endif; ?>
 
-        <?php if (in_array($rolUser, ['admin', 'administrador', 'almacen', 'responsable_unidad', 'personal_unidad', 'consulta', 'laboratorio', 'medico'], true)): ?>
             <div class="dash-stat-card">
                 <div class="dash-stat-info">
-                    <div class="num"><?= $totalInventario ?></div>
-                    <div class="lbl">Inventario</div>
-                    <div class="sub">Unidades de sangre</div>
+                    <div class="num"><?= $unidadesActivas ?></div>
+                    <div class="lbl">Unidades</div>
+                    <div class="sub">Hospitales activos</div>
                 </div>
-                <div class="dash-stat-icon icon-purple">
-                    <?= icono('droplet', 32) ?>
+                <div class="dash-stat-icon" style="color:#059669;background:#d1fae5;"><?= icono('grid', 28) ?></div>
+            </div>
+        <?php else: ?>
+            <div class="dash-stat-card">
+                <div class="dash-stat-info">
+                    <div class="num"><?= $solPendientes ?></div>
+                    <div class="lbl">Solicitudes</div>
+                    <div class="sub">Pendientes de surtido</div>
                 </div>
+                <div class="dash-stat-icon" style="color:#d97706;background:#fef3c7;"><?= icono('file-text', 28) ?></div>
+            </div>
+
+            <div class="dash-stat-card">
+                <div class="dash-stat-info">
+                    <div class="num"><?= $enviosTransito ?></div>
+                    <div class="lbl">En Tránsito</div>
+                    <div class="sub">Por recibir en unidad</div>
+                </div>
+                <div class="dash-stat-icon" style="color:#7c3aed;background:#ede9fe;"><?= icono('download', 28) ?></div>
             </div>
         <?php endif; ?>
-
     </div>
-
-    <!-- SECCIÓN MÓDULOS -->
+    <!-- SECCIÓN UNIDADES -->
     <h2 class="dash-section-title">Módulos del Sistema</h2>
     <div class="dash-modules-grid">
                 <!-- ================= MÓDULOS PRINCIPALES (INVENTARIOS) ================= -->
