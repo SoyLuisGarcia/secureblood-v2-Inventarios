@@ -29,7 +29,7 @@ if ($rolUser === 'recepcion') {
 }
 
 // PERMISOS DE ACCESO
-if (!in_array($rolUser, ['admin', 'administrador', 'almacen', 'responsable_unidad', 'personal_unidad', 'consulta', 'medico', 'laboratorio'], true)) {
+if (!in_array($rolUser, ['admin', 'administrador', 'almacen', 'responsable_unidad', 'personal_unidad', 'consulta', 'medico', 'laboratorio', 'gestor'], true)) {
     header("Location: dashboard.php");
     exit;
 }

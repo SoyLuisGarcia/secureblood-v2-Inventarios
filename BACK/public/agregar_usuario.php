@@ -42,7 +42,7 @@ try {
     $unidades = $db->query("SELECT id, codigo, nombre, tipo FROM unidades WHERE activo = 1 ORDER BY id ASC")->fetchAll(PDO::FETCH_ASSOC);
 } catch (Throwable $e) { $unidades = []; }
 
-$rolesValidos = ['administrador', 'almacen', 'responsable_unidad', 'personal_unidad', 'consulta', 'admin', 'usuario'];
+$rolesValidos = ['administrador', 'almacen', 'gestor', 'responsable_unidad', 'personal_unidad', 'consulta', 'admin', 'usuario'];
 $error     = '';
 $rolSel    = strtolower(trim($_POST['rol'] ?? 'personal_unidad'));
 if (!in_array($rolSel, $rolesValidos, true)) { $rolSel = 'personal_unidad'; }

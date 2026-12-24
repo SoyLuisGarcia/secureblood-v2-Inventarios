@@ -230,6 +230,7 @@ require "layout/header.php";
             $badgeCls = 'b-info';
             if (in_array($rolMostrar, ['admin','administrador'], true)) $badgeCls = 'b-info';
             elseif ($rolMostrar === 'almacen') $badgeCls = 'b-warn';
+            elseif ($rolMostrar === 'gestor') $badgeCls = 'b-warning';
             elseif ($rolMostrar === 'responsable_unidad') $badgeCls = 'b-ok';
             elseif ($rolMostrar === 'personal_unidad') $badgeCls = 'b-info';
             elseif ($rolMostrar === 'consulta') $badgeCls = 'b-ghost';

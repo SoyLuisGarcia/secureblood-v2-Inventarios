@@ -96,7 +96,7 @@ if (in_array($userRol, ['medico', 'médico', 'doctor'], true)) {
 // SISTEMA UNIFICADO DE NOTIFICACIONES (Seguridad, Epidemiología y Operativas)
 $notificaciones = [];
 $conteoNotif = 0;
-if (in_array($userRol, ['admin', 'administrador', 'almacen', 'responsable_unidad', 'personal_unidad', 'consulta', 'medico'], true)) {
+if (in_array($userRol, ['admin', 'administrador', 'almacen', 'responsable_unidad', 'personal_unidad', 'consulta', 'medico', 'gestor'], true)) {
     try {
         $stmtNotif = $conexion->prepare("SELECT id, tipo_alerta, prioridad, titulo, mensaje, url_destino, fecha_creacion FROM notificaciones WHERE usuario_id = ? AND leida = 0 ORDER BY fecha_creacion DESC LIMIT 10");
         $stmtNotif->execute([$userId]);
@@ -114,7 +114,8 @@ $etiquetasRol = [
     'medico'      => 'Médico Evaluador',
     'laboratorio' => 'Laboratorio / Químico',
     'recepcion'   => 'Recepción de Ventanilla',
-    'usuario'     => 'Donante / Paciente'
+    'usuario'     => 'Donante / Paciente',
+    'gestor'      => 'Gestor de Unidades',
 ];
 $rolFormateado = $etiquetasRol[$userRol] ?? ucfirst($userRol);
 
@@ -124,12 +125,12 @@ $todosMenu = [
     'donantes'    => ['heart',     'Donantes',    'donantesAdmin.php',     'Gestión',   ['admin','medico']],
     'citas'       => ['calendar',  'Citas',       'citas_admin.php',       'Gestión',   ['admin','medico','recepcion']],
     'evaluaciones'=> ['activity',  'Triaje Médico', 'evaluacion.php',      'Gestión',   ['admin','medico']],
-    'solicitudes' => ['file-text', 'Solicitudes', 'solicitudes.php',       'Gestión',   ['admin','administrador','almacen','responsable_unidad','personal_unidad','consulta','medico','doctor','recepcion','quimico','laboratorio','analista']],
+    'solicitudes' => ['file-text', 'Solicitudes', 'solicitudes.php',       'Gestión',   ['admin','administrador','almacen','gestor','responsable_unidad','personal_unidad','consulta','medico','doctor','recepcion','quimico','laboratorio','analista']],
     'laboratorio' => ['flask',     'Laboratorio', 'laboratorio.php',       'Gestión',   ['admin','laboratorio','quimico','analista']],
-    'inventario'  => ['droplet',   'Inventario',  'inventario.php',        'Gestión',   ['admin','administrador','almacen','responsable_unidad','personal_unidad','consulta','laboratorio','quimico']],
-    'reportes'    => ['chart',     'Reportes',    'reportes/reportes.php', 'Análisis',  ['admin','administrador','almacen','responsable_unidad','personal_unidad','consulta','medico','laboratorio','quimico']],
+    'inventario'  => ['droplet',   'Inventario',  'inventario.php',        'Gestión',   ['admin','administrador','almacen','gestor','responsable_unidad','personal_unidad','consulta','laboratorio','quimico']],
+    'reportes'    => ['chart',     'Reportes',    'reportes/reportes.php', 'Análisis',  ['admin','administrador','almacen','gestor','responsable_unidad','personal_unidad','consulta','medico','laboratorio','quimico']],
     'bitacora'    => ['shield',    'Auditoría',   'bitacora.php',          'Seguridad', ['admin']],
-];
+    ];
 
 $menuItems = [];
 foreach ($todosMenu as $key => $item) {
