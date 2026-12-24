@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . "/../middleware/auth.php";
 require_once __DIR__ . "/../config/database.php";
+$db = $conexion;
 
 $rolUser   = strtolower(trim($_SESSION['user']['rol'] ?? ''));
 $unidadId  = isset($_SESSION['user']['unidad_id']) ? (int)$_SESSION['user']['unidad_id'] : 0;
