@@ -38,7 +38,7 @@ $user_id = (int)($_SESSION['user']['id'] ?? 0);
 
 // CONSULTAR DATOS FRESCOS DEL USUARIO DESDE LA BD
 $stmt = $conexion->prepare("SELECT * FROM users WHERE id = ?");
-$stmt->execute([$user_id]);
+
 $uData = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
 
 // SINCRONIZACIÓN EN TIEMPO REAL DEL ROL
@@ -66,29 +66,23 @@ $uNombre    = $uData['nombre'] ?? '';
 $uTipo      = strtoupper(trim($uData['tipo_sanguineo'] ?? ''));
 $uPrimerNom = explode(' ', trim($uNombre))[0] ?? 'Usuario';
 
-$stmt = $conexion->prepare("SELECT COUNT(*) FROM donantes WHERE user_id = ? OR (user_id IS NULL AND LOWER(nombre) = LOWER(?))");
-$stmt->execute([$user_id, $uNombre]);
-$esDonante = ((int)$stmt->fetchColumn() > 0);
+// Tabla donantes eliminada en esquema de inventarios
 
-$stmt = $conexion->prepare("SELECT COUNT(*) FROM citas WHERE user_id = ? AND estado <> 'cancelada'");
-$stmt->execute([$user_id]);
-$total_citas = (int)$stmt->fetchColumn();
+$esDonante = false;
 
-$stmt = $conexion->prepare("SELECT COUNT(*) FROM citas WHERE user_id = ? AND estado = 'confirmada' AND fecha < CURDATE()");
-$stmt->execute([$user_id]);
-$donaciones = (int)$stmt->fetchColumn();
+// Tabla citas eliminada en esquema de inventarios
 
-$stmt = $conexion->prepare("SELECT fecha FROM citas WHERE user_id = ? AND estado <> 'cancelada' AND fecha >= CURDATE() ORDER BY fecha ASC LIMIT 1");
-$stmt->execute([$user_id]);
-$proxima = $stmt->fetchColumn();
+$total_citas = 0;
 
-$stmt = $conexion->prepare("SELECT
-        SUM(estado = 'pendiente') AS pend,
-        SUM(estado = 'confirmada' AND asistencia = 0 AND TIMESTAMP(fecha, hora) > NOW()
-            AND NOW() >= DATE_SUB(TIMESTAMP(fecha, hora), INTERVAL " . (int)CITA_HORAS_ASISTENCIA . " HOUR)) AS asis
-    FROM citas WHERE user_id = ?");
-$stmt->execute([$user_id]);
-$accion = $stmt->fetch(PDO::FETCH_ASSOC);
+// Tabla citas eliminada en esquema de inventarios
+
+$donaciones = 0;
+
+// Tabla citas eliminada en esquema de inventarios
+
+$proxima = null;
+
+$accion = [];
 $porConfirmar = (int)($accion['pend'] ?? 0);
 $porAsistir   = (int)($accion['asis'] ?? 0);
 
@@ -148,7 +142,7 @@ if ($donaciones >= 5) {
 }
 
 $stmt = $conexion->prepare("SELECT * FROM citas WHERE user_id = ? ORDER BY fecha DESC LIMIT 5");
-$stmt->execute([$user_id]);
+
 $historial = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 // NOTICIAS PARA EL CARRUSEL
