@@ -96,7 +96,7 @@ if (in_array($userRol, ['medico', 'médico', 'doctor'], true)) {
 // SISTEMA UNIFICADO DE NOTIFICACIONES (Seguridad, Epidemiología y Operativas)
 $notificaciones = [];
 $conteoNotif = 0;
-if ($userRol === 'admin' || $userRol === 'medico') {
+if (in_array($userRol, ['admin', 'administrador', 'almacen', 'responsable_unidad', 'personal_unidad', 'consulta', 'medico'], true)) {
     try {
         $stmtNotif = $conexion->prepare("SELECT id, tipo_alerta, prioridad, titulo, mensaje, url_destino, fecha_creacion FROM notificaciones WHERE usuario_id = ? AND leida = 0 ORDER BY fecha_creacion DESC LIMIT 10");
         $stmtNotif->execute([$userId]);
@@ -133,7 +133,7 @@ $todosMenu = [
 
 $menuItems = [];
 foreach ($todosMenu as $key => $item) {
-    if ($userRol === 'admin' || in_array($userRol, $item[4], true) || in_array(obtenerRolUsuario(), $item[4], true)) {
+    if (in_array($userRol, ['admin', 'administrador'], true) || in_array($userRol, $item[4], true) || in_array(obtenerRolUsuario(), $item[4], true)) {
         $menuItems[$key] = $item;
     }
 }
@@ -325,7 +325,7 @@ header.adm-top button.btn-toggle:hover { background: rgba(255, 255, 255, 0.35); 
             <span class="title">Panel de administración</span>
         </div>
         <div class="right">
-            <?php if ($userRol === 'admin' || $userRol === 'medico'): ?>
+            <?php if (in_array($userRol, ['admin', 'administrador', 'almacen', 'responsable_unidad', 'personal_unidad', 'consulta', 'medico'], true)): ?>
             <div class="notif-container" id="notifContainer">
                 <button class="btn-notif" id="btnNotif" title="Centro de Notificaciones">
                     <?= icono('bell', 20) ?>

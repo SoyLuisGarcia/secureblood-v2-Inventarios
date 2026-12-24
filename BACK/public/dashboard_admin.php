@@ -276,7 +276,7 @@ require_once __DIR__ . "/layout/header.php";
     <h2 class="dash-section-title">Resumen Operativo</h2>
     <div class="dash-stats-grid">
         
-        <?php if ($rolUser === 'admin'): ?>
+        <?php if (in_array($rolUser, ['admin', 'administrador'], true)): ?>
             <div class="dash-stat-card">
                 <div class="dash-stat-info">
                     <div class="num"><?= $totalUsuarios ?></div>
@@ -378,7 +378,7 @@ require_once __DIR__ . "/layout/header.php";
         <?php endif; ?>
 
         <!-- ================= FILA 2: ADMINISTRACIÓN Y NORMATIVA ================= -->
-        <?php if ($rolUser === 'admin'): ?>
+        <?php if (in_array($rolUser, ['admin', 'administrador'], true)): ?>
             <a href="usuarios.php" class="dash-module-card" style="--c:#0284c7">
                 <div class="dash-module-icon"><?= icono('users', 26) ?></div>
                 <div class="dash-module-text">

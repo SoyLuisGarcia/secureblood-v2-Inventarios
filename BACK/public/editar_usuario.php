@@ -301,7 +301,7 @@ require "layout/header.php";
                     <label class="role">
                         <input type="radio" name="rol" value="almacen" <?= $rolActual === 'almacen' ? 'checked' : '' ?> <?= $esYo ? 'disabled' : '' ?>>
                         <div class="box">
-                            <div class="ic"><?= icono('box', 22) ?></div>
+                            <div class="ic"><?= icono('flask', 22) ?></div>
                             <b>Almacén</b>
                             <small>Gestiona entradas, lotes, autorización y envíos desde Almacén Central.</small>
                         </div>
@@ -328,7 +328,7 @@ require "layout/header.php";
                     <label class="role">
                         <input type="radio" name="rol" value="consulta" <?= $rolActual === 'consulta' ? 'checked' : '' ?> <?= $esYo ? 'disabled' : '' ?>>
                         <div class="box">
-                            <div class="ic"><?= icono('eye', 22) ?></div>
+                            <div class="ic"><?= icono('calendar', 22) ?></div>
                             <b>Consulta</b>
                             <small>Solo lectura para revisar existencias, movimientos y reportes.</small>
                         </div>
