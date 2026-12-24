@@ -1,711 +1,375 @@
 <?php
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
+require_once __DIR__ . "/../config/auth.php";
+require_once __DIR__ . "/../config/db.php";
 
-require_once "../middleware/auth.php";
-require_once "../config/database.php";
-require_once "../config/whatsapp_bot.php";
+$rolUser  = strtolower(trim($_SESSION['user']['rol'] ?? ''));
+$userId   = isset($_SESSION['user']['id']) ? (int)$_SESSION['user']['id'] : null;
+$unidadId = isset($_SESSION['user']['unidad_id']) ? (int)$_SESSION['user']['unidad_id'] : 0;
 
-$db = $conexion;
-$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-$quien = $_SESSION['user']['nombre'] ?? 'Administrador';
-
-if (empty($_SESSION['csrf'])) {
-    $_SESSION['csrf'] = bin2hex(random_bytes(16));
-}
-
-/* 1) AUTO-REPARACIÓN PREVENTIVA DE TABLAS */
-$db->exec("CREATE TABLE IF NOT EXISTS inventario_movimientos (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    tipo_sangre VARCHAR(10) NOT NULL,
-    movimiento ENUM('entrada','salida') NOT NULL,
-    unidades INT NOT NULL,
-    motivo VARCHAR(60) NOT NULL,
-    notas VARCHAR(255) NULL,
-    usuario VARCHAR(100) NULL,
-    stock_resultante INT NOT NULL,
-    creado DATETIME DEFAULT CURRENT_TIMESTAMP
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-
-try {
-    $db->exec("CREATE TABLE IF NOT EXISTS unidades_sangre (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        folio_bolsa VARCHAR(50) UNIQUE NOT NULL,
-        cita_id INT NULL,
-        user_id INT NOT NULL,
-        tipo_sanguineo VARCHAR(10) NOT NULL,
-        volumen_ml INT DEFAULT 450,
-        estado ENUM('cuarentena','liberado','desechado') DEFAULT 'cuarentena',
-        fecha_extraccion DATETIME DEFAULT CURRENT_TIMESTAMP,
-        INDEX(user_id),
-        INDEX(estado)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-
-    $db->exec("CREATE TABLE IF NOT EXISTS inventario_hemocomponentes (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        unidad_id INT NOT NULL,
-        codigo_componente VARCHAR(60) UNIQUE NOT NULL,
-        tipo_sanguineo VARCHAR(10) NOT NULL,
-        tipo_componente ENUM('eritrocitos','plasma','plaquetas') NOT NULL,
-        fecha_caducidad DATE NOT NULL,
-        estado ENUM('disponible','reservado','transfundido','caducado','desechado') DEFAULT 'disponible',
-        creado_en DATETIME DEFAULT CURRENT_TIMESTAMP,
-        INDEX(tipo_sanguineo),
-        INDEX(tipo_componente),
-        INDEX(estado),
-        INDEX(fecha_caducidad)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-} catch (Throwable $e) {}
-
-/* 2) Tipos de sangre */
-$tipos = $db->query("SELECT * FROM tipos_sangre ORDER BY id")->fetchAll(PDO::FETCH_ASSOC);
-if (!$tipos) {
-    try {
-        foreach (['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'] as $t) {
-            $db->prepare("INSERT INTO tipos_sangre (tipo) VALUES (?)")->execute([$t]);
-        }
-        $tipos = $db->query("SELECT * FROM tipos_sangre ORDER BY id")->fetchAll(PDO::FETCH_ASSOC);
-    } catch (Exception $ex) {}
-}
-$idANombre = [];
-foreach ($tipos as $t) { $idANombre[$t['id']] = $t['tipo']; }
-
-/* 3) Detectar columna del tipo de sangre en inventario */
-$colsInfo = $db->query("SHOW COLUMNS FROM inventario")->fetchAll(PDO::FETCH_ASSOC);
-$cols = array_column($colsInfo, 'Field');
-$colTipo = null;
-foreach (['tipo_sangre_id', 'tipo_id', 'id_tipo_sangre', 'id_tipo', 'tipo'] as $c) {
-    if (in_array($c, $cols, true)) { $colTipo = $c; break; }
-}
-if (!$colTipo) {
-    foreach ($cols as $c) {
-        if (!in_array($c, ['id', 'cantidad_disponible'], true) && !preg_match('/fecha|created|updated|creado/i', $c)) { $colTipo = $c; break; }
-    }
-}
-$fkEsNumero = false;
-foreach ($colsInfo as $ci) {
-    if ($ci['Field'] === $colTipo && stripos($ci['Type'], 'int') !== false) $fkEsNumero = true;
-}
-
-/* 4) PROCESAR PETICIONES POST */
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $accion = $_POST['accion'] ?? '';
-
-    if ($accion === 'purgar_caducados') {
-        $stD = $db->query("UPDATE inventario_hemocomponentes SET estado = 'caducado' WHERE estado = 'disponible' AND fecha_caducidad < CURDATE()");
-        $afectados = $stD->rowCount();
-        $_SESSION['flash'] = ['ok', "Se purgaron $afectados hemocomponentes en estado Caducado."];
-        header("Location: inventario.php");
-        exit;
-    } 
-    elseif ($accion === 'desechar_item') {
-        $itemId = (int)($_POST['item_id'] ?? 0);
-        if ($itemId > 0) {
-            $db->prepare("UPDATE inventario_hemocomponentes SET estado = 'desechado' WHERE id = ?")->execute([$itemId]);
-            $_SESSION['flash'] = ['ok', "Hemocomponente marcado como desechado."];
-        }
-        header("Location: inventario.php");
-        exit;
-    }
-
-    $tid    = $_POST['tipo'] ?? '';
-    $mov    = ($_POST['movimiento'] ?? '') === 'salida' ? 'salida' : 'entrada';
-    $uni    = (int)($_POST['unidades'] ?? 0);
-    $motivo = trim($_POST['motivo'] ?? '') ?: 'Otro';
-    $notas  = trim($_POST['notas'] ?? '');
-    $nombreTipo = $idANombre[$tid] ?? null;
-
-    try {
-        if (!$colTipo)             throw new Exception('No se pudo identificar la columna del tipo de sangre en la tabla inventario.');
-        if (!$nombreTipo)          throw new Exception('Selecciona un tipo de sangre válido.');
-        if ($uni <= 0)             throw new Exception('Las unidades deben ser mayores a 0.');
-
-        $valor = $fkEsNumero ? $tid : $nombreTipo;
-
-        $db->beginTransaction();
-        $st = $db->prepare("SELECT id, cantidad_disponible FROM inventario WHERE `$colTipo` = ? LIMIT 1 FOR UPDATE");
-        $st->execute([$valor]);
-        $fila = $st->fetch(PDO::FETCH_ASSOC);
-
-        $actual = $fila ? (int)$fila['cantidad_disponible'] : 0;
-        $nuevo  = $mov === 'entrada' ? $actual + $uni : $actual - $uni;
-        if ($nuevo < 0) throw new Exception("No hay suficientes unidades de $nombreTipo (disponibles: $actual).");
-
-        if ($fila) {
-            $db->prepare("UPDATE inventario SET cantidad_disponible = ? WHERE id = ?")->execute([$nuevo, $fila['id']]);
-        } else {
-            $db->prepare("INSERT INTO inventario (`$colTipo`, cantidad_disponible) VALUES (?, ?)")->execute([$valor, $nuevo]);
-        }
-
-        $db->prepare("INSERT INTO inventario_movimientos (tipo_sangre, movimiento, unidades, motivo, notas, usuario, stock_resultante) VALUES (?,?,?,?,?,?,?)")->execute([$nombreTipo, $mov, $uni, $motivo, $notas ?: null, $quien, $nuevo]);
-        $db->commit();
-
-        if ($nuevo <= 5) {
-            try {
-                $stNotif = $db->prepare("SELECT nombre, telefono FROM users WHERE UPPER(tipo_sanguineo) = UPPER(?) AND recibir_whatsapp = 1 AND telefono IS NOT NULL AND TRIM(telefono) != ''");
-                $stNotif->execute([$nombreTipo]);
-                $donantes = $stNotif->fetchAll(PDO::FETCH_ASSOC);
-
-                foreach ($donantes as $d) {
-                    $msgUrgente = "ALERTA SANITARIA URGENTE - SECUREBLOOD\n\nHola " . $d['nombre'] . ", el inventario para tu tipo de sangre (" . $nombreTipo . ") ha entrado en NIVEL CRITICO (" . $nuevo . " unidades).\n\nTu donacion en este momento es vital. Agenda tu cita en nuestra plataforma web para acudir hoy mismo.";
-                    enviarWhatsAppAutomatico($d['telefono'], $msgUrgente);
-                }
-            } catch (Throwable $exNotif) {}
-        }
-
-        $_SESSION['flash'] = ['ok', ($mov === 'entrada' ? "Entrada registrada" : "Salida registrada") . ": $uni unidad(es) de $nombreTipo. Stock actual: $nuevo."];
-    } catch (Exception $ex) {
-        if ($db->inTransaction()) $db->rollBack();
-        $_SESSION['flash'] = ['err', $ex->getMessage()];
-    }
-    header("Location: inventario.php");
+if (!in_array($rolUser, ['admin', 'administrador', 'almacen', 'responsable_unidad', 'personal_unidad', 'consulta'], true)) {
+    header("Location: dashboard.php");
     exit;
 }
 
-/* 5) DATOS PARA MOSTRAR */
-$db->exec("UPDATE inventario_hemocomponentes SET estado = 'caducado' WHERE estado = 'disponible' AND fecha_caducidad < CURDATE()");
+$puedeOperarAlmacen = in_array($rolUser, ['admin', 'administrador', 'almacen'], true);
+$filtroUnidad       = isset($_GET['unidad_id']) ? (int)$_GET['unidad_id'] : 0;
+if (!$puedeOperarAlmacen && $rolUser !== 'consulta' && $unidadId > 0) {
+    $filtroUnidad = $unidadId;
+}
 
-$totEritrocitos = (int)$db->query("SELECT COUNT(*) FROM inventario_hemocomponentes WHERE tipo_componente = 'eritrocitos' AND estado = 'disponible'")->fetchColumn();
-$totPlasma      = (int)$db->query("SELECT COUNT(*) FROM inventario_hemocomponentes WHERE tipo_componente = 'plasma' AND estado = 'disponible'")->fetchColumn();
-$totPlaquetas   = (int)$db->query("SELECT COUNT(*) FROM inventario_hemocomponentes WHERE tipo_componente = 'plaquetas' AND estado = 'disponible'")->fetchColumn();
+$msg = '';
+$err = '';
 
-$plaquetasUrgentes = $db->query(
-    "SELECT * FROM inventario_hemocomponentes 
-     WHERE tipo_componente = 'plaquetas' AND estado = 'disponible' 
-       AND fecha_caducidad BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 2 DAY)
-     ORDER BY fecha_caducidad ASC"
-)->fetchAll(PDO::FETCH_ASSOC);
+// Obtener ID de Almacén Central
+$idCentral = (int)$db->query("SELECT id FROM unidades WHERE tipo='central' ORDER BY id ASC LIMIT 1")->fetchColumn();
 
-$hemocomponentes = $db->query(
-    "SELECT h.*, u.folio_bolsa, us.nombre AS donante_nombre
-     FROM inventario_hemocomponentes h
-     JOIN unidades_sangre u ON u.id = h.unidad_id
-     JOIN users us ON us.id = u.user_id
-     WHERE h.estado IN ('disponible', 'caducado')
-     ORDER BY h.fecha_caducidad ASC"
-)->fetchAll(PDO::FETCH_ASSOC);
+// Procesar formularios POST (Entrada / Salida-Envío)
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $puedeOperarAlmacen) {
+    $accion = $_POST['accion'] ?? '';
+    try {
+        if ($accion === 'entrada') {
+            $insumoId  = (int)($_POST['insumo_id'] ?? 0);
+            $cantidad  = (int)($_POST['cantidad'] ?? 0);
+            $numLote   = trim($_POST['numero_lote'] ?? '');
+            $caducidad = !empty($_POST['fecha_caducidad']) ? $_POST['fecha_caducidad'] : null;
+            $obs       = trim($_POST['observaciones'] ?? '');
 
-$stock = array_fill_keys(array_column($tipos, 'tipo'), 0);
-if ($colTipo) {
-    foreach ($db->query("SELECT * FROM inventario")->fetchAll(PDO::FETCH_ASSOC) as $r) {
-        $v = $r[$colTipo] ?? null;
-        $nombre = $fkEsNumero ? ($idANombre[$v] ?? null) : $v;
-        if ($nombre !== null && isset($stock[$nombre])) $stock[$nombre] += (int)$r['cantidad_disponible'];
+            if ($insumoId <= 0 || $cantidad <= 0 || $idCentral <= 0) {
+                throw new Exception("Selecciona un insumo válido y una cantidad mayor a cero.");
+            }
+            if ($numLote === '') {
+                $numLote = 'SN-' . date('Ymd');
+            }
+
+            $db->beginTransaction();
+
+            // 1. Buscar o crear lote
+            $stLote = $db->prepare("SELECT id FROM insumo_lotes WHERE insumo_id = ? AND numero_lote = ? LIMIT 1");
+            $stLote->execute([$insumoId, $numLote]);
+            $loteId = (int)$stLote->fetchColumn();
+            if ($loteId <= 0) {
+                $db->prepare("INSERT INTO insumo_lotes (insumo_id, numero_lote, fecha_caducidad) VALUES (?,?,?)")
+                   ->execute([$insumoId, $numLote, $caducidad]);
+                $loteId = (int)$db->lastInsertId();
+            }
+
+            // 2. Actualizar existencias en Almacén Central
+            $stEx = $db->prepare("SELECT id, cantidad FROM existencias WHERE unidad_id = ? AND insumo_id = ? AND lote_id = ? LIMIT 1 FOR UPDATE");
+            $stEx->execute([$idCentral, $insumoId, $loteId]);
+            $ex = $stEx->fetch(PDO::FETCH_ASSOC);
+            if ($ex) {
+                $db->prepare("UPDATE existencias SET cantidad = cantidad + ? WHERE id = ?")->execute([$cantidad, $ex['id']]);
+            } else {
+                $db->prepare("INSERT INTO existencias (unidad_id, insumo_id, lote_id, cantidad) VALUES (?,?,?,?)")
+                   ->execute([$idCentral, $insumoId, $loteId, $cantidad]);
+            }
+
+            // 3. Registrar en Kardex
+            $db->prepare("INSERT INTO movimientos_inventario (unidad_id, insumo_id, lote_id, tipo, cantidad, referencia_tipo, observaciones, usuario_id) VALUES (?,?,?,?,?,?,?,?)")
+               ->execute([$idCentral, $insumoId, $loteId, 'entrada', $cantidad, 'entrada_manual', $obs ?: 'Entrada a Almacén Central', $userId]);
+
+            $db->commit();
+            $msg = "Entrada registrada correctamente en Almacén Central (Lote: {$numLote}).";
+        } elseif ($accion === 'envio') {
+            $destinoId = (int)($_POST['unidad_destino_id'] ?? 0);
+            $insumoId  = (int)($_POST['insumo_id'] ?? 0);
+            $loteId    = (int)($_POST['lote_id'] ?? 0);
+            $cantidad  = (int)($_POST['cantidad'] ?? 0);
+            $obs       = trim($_POST['observaciones'] ?? '');
+
+            if ($destinoId <= 0 || $insumoId <= 0 || $cantidad <= 0 || $idCentral <= 0) {
+                throw new Exception("Completa todos los campos obligatorios del envío.");
+            }
+
+            $db->beginTransaction();
+
+            // Validar stock disponible en Almacén Central
+            $stEx = $db->prepare("SELECT id, cantidad FROM existencias WHERE unidad_id = ? AND insumo_id = ? AND lote_id = ? LIMIT 1 FOR UPDATE");
+            $stEx->execute([$idCentral, $insumoId, $loteId]);
+            $ex = $stEx->fetch(PDO::FETCH_ASSOC);
+            if (!$ex || (int)$ex['cantidad'] < $cantidad) {
+                throw new Exception("Stock insuficiente en Almacén Central para el insumo/lote seleccionado.");
+            }
+
+            // Descontar de Almacén Central
+            $db->prepare("UPDATE existencias SET cantidad = cantidad - ? WHERE id = ?")->execute([$cantidad, $ex['id']]);
+
+            // Crear envío con folio
+            $folio = 'ENV-' . date('Ymd-His');
+            $db->prepare("INSERT INTO envios (folio, unidad_origen_id, unidad_destino_id, estado, usuario_id, observaciones) VALUES (?,?,?,'en_transito',?,?)")
+               ->execute([$folio, $idCentral, $destinoId, $userId, $obs ?: null]);
+            $envioId = (int)$db->lastInsertId();
+
+            $db->prepare("INSERT INTO envio_detalles (envio_id, insumo_id, lote_id, cantidad_enviada) VALUES (?,?,?,?)")
+               ->execute([$envioId, $insumoId, $loteId, $cantidad]);
+
+            // Registrar en Kardex
+            $db->prepare("INSERT INTO movimientos_inventario (unidad_id, insumo_id, lote_id, tipo, cantidad, referencia_tipo, referencia_id, observaciones, usuario_id) VALUES (?,?,?,?,?,?,?,?,?)")
+               ->execute([$idCentral, $insumoId, $loteId, 'envio', $cantidad, 'envio', $envioId, "Folio {$folio}: " . ($obs ?: 'Envío a unidad'), $userId]);
+
+            $db->commit();
+            $msg = "Envío registrado con folio {$folio} (estado: En tránsito).";
+        }
+    } catch (Exception $e) {
+        if ($db->inTransaction()) { $db->rollBack(); }
+        $err = $e->getMessage();
     }
 }
-$total = array_sum($stock);
-$bajos = array_keys(array_filter($stock, function ($q) { return $q <= 5; }));
 
-$entradasHoy = (int)$db->query("SELECT COALESCE(SUM(unidades),0) FROM inventario_movimientos WHERE movimiento='entrada' AND DATE(creado)=CURDATE()")->fetchColumn();
-$salidasHoy  = (int)$db->query("SELECT COALESCE(SUM(unidades),0) FROM inventario_movimientos WHERE movimiento='salida' AND DATE(creado)=CURDATE()")->fetchColumn();
-$historial   = $db->query("SELECT * FROM inventario_movimientos ORDER BY id DESC LIMIT 25")->fetchAll(PDO::FETCH_ASSOC);
+// Catálogos para selects y KPIs
+$unidades = $db->query("SELECT id, codigo, nombre, tipo FROM unidades WHERE activo = 1 ORDER BY tipo DESC, id ASC")->fetchAll(PDO::FETCH_ASSOC);
+$insumos  = $db->query("SELECT id, clave, nombre, unidad_medida FROM insumos WHERE activo = 1 ORDER BY nombre ASC")->fetchAll(PDO::FETCH_ASSOC);
+$lotes    = $db->query("SELECT l.id, l.insumo_id, l.numero_lote, l.fecha_caducidad, COALESCE(e.cantidad,0) AS stock FROM insumo_lotes l LEFT JOIN existencias e ON e.lote_id = l.id AND e.unidad_id = {$idCentral} WHERE COALESCE(e.cantidad,0) > 0 ORDER BY l.fecha_caducidad ASC")->fetchAll(PDO::FETCH_ASSOC);
 
-$flash = $_SESSION['flash'] ?? null;
-unset($_SESSION['flash']);
+$stockCentralTotal = (int)$db->query("SELECT COALESCE(SUM(e.cantidad),0) FROM existencias e INNER JOIN unidades u ON u.id=e.unidad_id WHERE u.tipo='central'")->fetchColumn();
+$enTransitoTotal   = (int)$db->query("SELECT COUNT(*) FROM envios WHERE estado='en_transito'")->fetchColumn();
+$stockUnidades     = (int)$db->query("SELECT COALESCE(SUM(e.cantidad),0) FROM existencias e INNER JOIN unidades u ON u.id=e.unidad_id WHERE u.tipo='hospital'")->fetchColumn();
+$porCaducar        = (int)$db->query("SELECT COUNT(*) FROM insumo_lotes l INNER JOIN existencias e ON e.lote_id=l.id WHERE e.cantidad>0 AND l.fecha_caducidad IS NOT NULL AND l.fecha_caducidad <= DATE_ADD(CURDATE(), INTERVAL 60 DAY)")->fetchColumn();
 
-$pageTitle = "Inventario de Sangre y Hemocomponentes";
-$pageSub   = "Control de existencias globales y rotación FEFO (NOM-253-SSA1-2012)";
+// Listado de existencias (FEFO)
+$whereEx = $filtroUnidad > 0 ? "WHERE e.unidad_id = " . (int)$filtroUnidad : "";
+$existencias = $db->query("
+    SELECT u.nombre AS unidad, i.clave, i.nombre AS insumo, i.unidad_medida,
+           l.numero_lote, l.fecha_caducidad, e.cantidad
+    FROM existencias e
+    INNER JOIN unidades u ON u.id = e.unidad_id
+    INNER JOIN insumos i  ON i.id = e.insumo_id
+    LEFT JOIN insumo_lotes l ON l.id = e.lote_id
+    {$whereEx}
+    ORDER BY u.tipo DESC, l.fecha_caducidad ASC, i.nombre ASC
+")->fetchAll(PDO::FETCH_ASSOC);
+
+// Kardex reciente
+$whereMov = $filtroUnidad > 0 ? "WHERE m.unidad_id = " . (int)$filtroUnidad : "";
+$kardex = $db->query("
+    SELECT m.created_at, u.nombre AS unidad, i.nombre AS insumo, l.numero_lote,
+           m.tipo, m.cantidad, m.observaciones
+    FROM movimientos_inventario m
+    INNER JOIN unidades u ON u.id = m.unidad_id
+    INNER JOIN insumos i  ON i.id = m.insumo_id
+    LEFT JOIN insumo_lotes l ON l.id = m.lote_id
+    {$whereMov}
+    ORDER BY m.id DESC
+    LIMIT 25
+")->fetchAll(PDO::FETCH_ASSOC);
+
+$pageTitle = "Inventario de Insumos ATR";
+$pageSub   = "Control de existencias por lote, caducidad y Kardex auditable";
 $active    = "inventario";
-require "layout/header.php";
+
+require_once __DIR__ . "/layout/header.php";
 ?>
 
 <style>
-.panel {
-    background: #fff;
-    border-radius: 16px;
-    padding: 24px;
-    box-shadow: 0 4px 18px rgba(0,0,0,.05);
-    margin-bottom: 24px;
-}
-.panel-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 14px;
-    margin-bottom: 18px;
-    padding-bottom: 14px;
-    border-bottom: 1px solid #eef1f5;
-}
-.panel-head h2 {
-    font-size: 18px;
-    font-weight: 600;
-    color: var(--text);
-}
-
-.alert {
-    padding: 14px 18px;
-    border-radius: 12px;
-    margin-bottom: 20px;
-    font-size: 14.5px;
-    font-weight: 500;
-}
-.alert.ok { background: #dcf5e9; color: #17935a; }
-.alert.err { background: #fde0e4; color: #c4263c; }
-.alert.warn { background: #fff0dc; color: #b86712; }
-
-.kpis {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-    gap: 18px;
-    margin-bottom: 22px;
-}
-.kpi {
-    background: #fff;
-    border-radius: 14px;
-    padding: 18px 20px;
-    box-shadow: 0 4px 18px rgba(0,0,0,.05);
-    border-top: 4px solid var(--c);
-}
-.kpi b {
-    display: block;
-    font-size: 28px;
-    font-weight: 800;
-    color: var(--c);
-}
-.kpi span {
-    font-size: 12.5px;
-    color: var(--muted);
-    font-weight: 600;
-}
-
-.bags {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-    gap: 16px;
-}
-.bag {
-    border: 2px solid #eef1f5;
-    border-radius: 14px;
-    padding: 16px;
-    cursor: pointer;
-    transition: .2s;
-    background: #fff;
-    position: relative;
-}
-.bag:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 8px 20px rgba(0,0,0,.08);
-    border-color: var(--c);
-}
-.bag .t { font-size: 24px; font-weight: 700; color: var(--c); }
-.bag .q { font-size: 30px; font-weight: 300; margin: 4px 0; }
-.bag small { color: var(--muted); font-size: 12px; }
-.bar { height: 6px; background: #eef1f5; border-radius: 6px; overflow: hidden; margin-top: 10px; }
-.bar i { display: block; height: 100%; background: var(--c); border-radius: 6px; }
-
-/* NUEVOS ESTILOS PARA LOS BOTONES PRINCIPALES DE MOVIMIENTO */
-.action-buttons {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-    gap: 16px;
-    margin-bottom: 24px;
-}
-.btn-action-main {
-    padding: 20px 24px;
-    border-radius: 14px;
-    font-size: 16px;
-    font-weight: 700;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 12px;
-    cursor: pointer;
-    border: none;
-    color: #fff;
-    transition: all 0.2s ease;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.08);
-}
-.btn-action-main:hover { transform: translateY(-3px); box-shadow: 0 8px 20px rgba(0,0,0,0.15); }
-.btn-action-entrada { background: #17935a; }
-.btn-action-salida { background: #dc2626; }
-.btn-action-main i { background: rgba(255,255,255,0.2); width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 20px; }
-
-/* ESTILOS PARA LOS MODALES */
-.modal-overlay {
-    display: none;
-    position: fixed;
-    top: 0; left: 0; width: 100%; height: 100%;
-    background: rgba(15, 23, 42, 0.6);
-    z-index: 1000;
-    align-items: center;
-    justify-content: center;
-    backdrop-filter: blur(4px);
-    opacity: 0;
-    transition: opacity 0.3s ease;
-}
-.modal-overlay.active { display: flex; opacity: 1; }
-.modal-box {
-    background: #fff;
-    width: 90%;
-    max-width: 480px;
-    border-radius: 16px;
-    box-shadow: 0 20px 40px rgba(0,0,0,0.2);
-    overflow: hidden;
-    transform: translateY(-20px);
-    transition: transform 0.3s ease;
-}
-.modal-overlay.active .modal-box { transform: translateY(0); }
-.modal-header { padding: 18px 24px; color: #fff; display: flex; justify-content: space-between; align-items: center; }
-.modal-header.head-entrada { background: #17935a; }
-.modal-header.head-salida { background: #dc2626; }
-.modal-header h3 { margin: 0; font-size: 18px; font-weight: 600; }
-.modal-close { background: none; border: none; color: rgba(255,255,255,0.8); font-size: 28px; cursor: pointer; line-height: 1; padding: 0; }
-.modal-close:hover { color: #fff; }
-.modal-body { padding: 24px; }
-.modal-body .form-group { margin-bottom: 16px; }
-.modal-body label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; font-weight: 600; }
-.modal-body input, .modal-body select {
-    width: 100%; padding: 10px 14px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; outline: none; background: #fff;
-}
-.modal-body input:focus, .modal-body select:focus { border-color: var(--primary); }
-.modal-footer { padding: 16px 24px; background: #f8fafc; border-top: 1px solid #eef1f5; display: flex; justify-content: flex-end; gap: 12px; }
-.btn-cancel { background: #f1f5f9; color: #475569; font-weight: 600; }
-.btn-cancel:hover { background: #e2e8f0; }
-
-.search {
-    padding: 8px 14px;
-    border: 1px solid #cbd5e1;
-    border-radius: 8px;
-    font-size: 14px;
-    outline: none;
-    background: #fff;
-    color: var(--text);
-    transition: border-color 0.2s;
-}
-.btn {
-    display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 18px; border-radius: 8px; font-size: 14px; font-weight: 600; border: none; cursor: pointer; text-decoration: none; transition: all 0.2s ease; background: var(--primary); color: #fff;
-}
-.btn:hover { background: var(--primary-dark); }
-.btn-confirm-entrada { background: #17935a; }
-.btn-confirm-salida { background: #dc2626; }
-
-.badge { display: inline-block; padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: 600; text-align: center; }
-.b-ok { background: #dcfce7; color: #15803d; }
-.b-bad { background: #fde8e8; color: var(--danger); }
-.badge-comp { padding: 4px 10px; border-radius: 8px; font-weight: 800; font-size: 11px; text-transform: uppercase; }
-.comp-eritrocitos { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
-.comp-plasma { background: #f0f9ff; color: #0284c7; border: 1px solid #bae6fd; }
-.comp-plaquetas { background: #fefce8; color: #ca8a04; border: 1px solid #fef08a; }
-.fefo-alert { background: #fff7ed; border: 1px solid #fed7aa; border-radius: 16px; padding: 18px 22px; margin-bottom: 24px; color: #c2410c; }
-.table-wrap { overflow-x: auto; }
-.tbl { width: 100%; border-collapse: collapse; text-align: left; font-size: 14px; }
-.tbl th { background: #f8fafc; color: var(--muted); font-weight: 600; padding: 12px 14px; border-bottom: 2px solid #eef1f5; white-space: nowrap; }
-.tbl td { padding: 12px 14px; border-bottom: 1px solid #eef1f5; color: var(--text); }
-.tbl tbody tr:hover { background: #f8fafc; }
-.empty { padding: 20px; text-align: center; color: var(--muted); background: #f8fafc; border-radius: 10px; }
+.inv-wrap { width: 96%; max-width: 1600px; margin: 0 auto 40px auto; }
+.inv-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; margin-bottom: 22px; }
+.inv-kpi { background: #fff; border-radius: 14px; padding: 18px 20px; box-shadow: 0 4px 16px rgba(15,23,42,.06); border-top: 4px solid #0284c7; }
+.inv-kpi .n { font-size: 26px; font-weight: 800; color: #0f172a; }
+.inv-kpi .l { font-size: 12px; color: #64748b; font-weight: 600; margin-top: 2px; }
+.inv-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 22px; }
+.btn-inv { border: none; border-radius: 10px; padding: 12px 20px; font-weight: 700; cursor: pointer; font-size: 14px; color: #fff; }
+.btn-in  { background: #059669; }
+.btn-out { background: #0284c7; }
+.inv-card { background: #fff; border-radius: 16px; padding: 20px; box-shadow: 0 4px 16px rgba(15,23,42,.06); margin-bottom: 22px; overflow-x: auto; }
+.inv-card h3 { margin: 0 0 14px 0; color: #0f3a8c; font-size: 16px; }
+.inv-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.inv-table th { text-align: left; padding: 10px; border-bottom: 2px solid #e2e8f0; color: #475569; }
+.inv-table td { padding: 10px; border-bottom: 1px solid #f1f5f9; }
+.alert-ok  { background: #d1fae5; color: #065f46; padding: 12px 16px; border-radius: 10px; margin-bottom: 16px; font-weight: 600; }
+.alert-err { background: #fee2e2; color: #991b1b; padding: 12px 16px; border-radius: 10px; margin-bottom: 16px; font-weight: 600; }
+.modal-bg { display: none; position: fixed; inset: 0; background: rgba(15,23,42,.55); z-index: 9999; align-items: center; justify-content: center; }
+.modal-box { background: #fff; width: 92%; max-width: 480px; border-radius: 16px; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,.25); }
+.modal-hd { padding: 16px 20px; color: #fff; font-weight: 700; display: flex; justify-content: space-between; align-items: center; }
+.modal-bd { padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+.modal-bd label { font-size: 12.5px; font-weight: 700; color: #334155; }
+.modal-bd input, .modal-bd select, .modal-bd textarea { width: 100%; padding: 9px 11px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; box-sizing: border-box; }
 </style>
 
-<?php if ($flash): ?>
-    <div class="alert <?= $flash[0] ?>"><?= e($flash[1]) ?></div>
-<?php endif; ?>
+<div class="inv-wrap">
+    <?php if ($msg): ?><div class="alert-ok"><?= htmlspecialchars($msg) ?></div><?php endif; ?>
+    <?php if ($err): ?><div class="alert-err"><?= htmlspecialchars($err) ?></div><?php endif; ?>
 
-<?php if ($bajos): ?>
-    <div class="alert warn">Stock bajo (5 unidades o menos): <b><?= e(implode(', ', $bajos)) ?></b></div>
-<?php endif; ?>
-
-<!-- Resumen Global de Métricas -->
-<section class="kpis">
-    <div class="kpi" style="--c:#17b3cf"><b><?= $total ?></b><span>Bolsas totales en banco</span></div>
-    <div class="kpi" style="--c:#22b573"><b>+<?= $entradasHoy ?></b><span>Entradas de hoy</span></div>
-    <div class="kpi" style="--c:#e53950"><b>−<?= $salidasHoy ?></b><span>Salidas de hoy</span></div>
-    <div class="kpi" style="--c:#dc2626"><b><?= $totEritrocitos ?></b><span>Concentrados Eritrocitarios</span></div>
-    <div class="kpi" style="--c:#0284c7"><b><?= $totPlasma ?></b><span>Plasma Fresco Congelado</span></div>
-    <div class="kpi" style="--c:#ca8a04"><b><?= $totPlaquetas ?></b><span>Plaquetas (5 días máx)</span></div>
-</section>
-
-<!-- ALERTA DE CADUCIDAD CRÍTICA DE PLAQUETAS (FEFO) -->
-<?php if ($plaquetasUrgentes): ?>
-    <div class="fefo-alert">
-        <b style="font-size: 15px;">Alerta FEFO: Plaquetas Próximas a Vencer (&le; 48 Horas)</b>
-        <p style="margin: 6px 0 0; font-size: 13.5px;">Priorizar la salida inmediata de las siguientes unidades:</p>
-        <ul style="margin: 8px 0 0; padding-left: 20px; font-size: 13px;">
-            <?php foreach ($plaquetasUrgentes as $p): ?>
-                <li>Código: <b><?= e($p['codigo_componente']) ?></b> (<?= e($p['tipo_sanguineo']) ?>) - Caduca: <b><?= date('d/m/Y', strtotime($p['fecha_caducidad'])) ?></b></li>
-            <?php endforeach; ?>
-        </ul>
-    </div>
-<?php endif; ?>
-
-<!-- BOTONES PRINCIPALES DE MOVIMIENTO MANUAL -->
-<?php if (!$tipos): ?>
-    <div class="empty">No hay tipos de sangre registrados en la tabla <b>tipos_sangre</b>.</div>
-<?php else: ?>
-    <div class="action-buttons">
-        <button class="btn-action-main btn-action-entrada" onclick="abrirModal('modalEntrada')">
-            <i>+</i> Registrar Entrada de Bolsas
-        </button>
-        <button class="btn-action-main btn-action-salida" onclick="abrirModal('modalSalida')">
-            <i>−</i> Registrar Salida de Bolsas
-        </button>
-    </div>
-<?php endif; ?>
-
-<!-- INVENTARIO REAL DE HEMOCOMPONENTES FRACCIONADOS (FEFO) -->
-<div class="panel">
-    <div class="panel-head">
-        <div>
-            <h2>Stock de Hemocomponentes Fraccionados (Rotación FEFO)</h2>
-            <small style="color:var(--muted)">Liberados por Serología con control individual de fecha de caducidad</small>
+    <div class="inv-kpis">
+        <div class="inv-kpi" style="border-top-color:#0284c7;">
+            <div class="n"><?= $stockCentralTotal ?></div>
+            <div class="l">Stock en Almacén Central</div>
         </div>
-        <div style="display: flex; gap: 10px;">
-            <input type="text" id="filtroInv" class="search" placeholder="Filtrar por código o grupo..." onkeyup="filtrarInventario()">
-            <form method="POST" style="margin:0;">
-                <input type="hidden" name="token" value="<?= e($_SESSION['csrf']) ?>">
-                <input type="hidden" name="accion" value="purgar_caducados">
-                <button type="submit" class="btn" style="background:#dc2626;border-color:#dc2626;font-size:12.5px;">Purgar Caducados</button>
-            </form>
+        <div class="inv-kpi" style="border-top-color:#7c3aed;">
+            <div class="n"><?= $enTransitoTotal ?></div>
+            <div class="l">Envíos en Tránsito</div>
+        </div>
+        <div class="inv-kpi" style="border-top-color:#059669;">
+            <div class="n"><?= $stockUnidades ?></div>
+            <div class="l">Stock en Unidades Hospitalarias</div>
+        </div>
+        <div class="inv-kpi" style="border-top-color:#d97706;">
+            <div class="n"><?= $porCaducar ?></div>
+            <div class="l">Lotes por Caducar (60 días)</div>
         </div>
     </div>
 
-    <?php if (!$hemocomponentes): ?>
-        <div class="empty">No hay hemocomponentes liberados activos en el inventario. Se agregarán al aprobar muestras en Laboratorio.</div>
-    <?php else: ?>
-        <div class="table-wrap">
-            <table class="tbl" id="tablaInv">
+    <?php if ($puedeOperarAlmacen): ?>
+    <div class="inv-actions">
+        <button type="button" class="btn-inv btn-in" onclick="document.getElementById('mEntrada').style.display='flex'">+ Registrar Entrada de Insumos</button>
+        <button type="button" class="btn-inv btn-out" onclick="document.getElementById('mEnvio').style.display='flex'">→ Registrar Salida / Envío a Unidad</button>
+    </div>
+    <?php endif; ?>
+
+    <div class="inv-card">
+        <h3>Existencias por Lote y Caducidad (FEFO)</h3>
+        <?php if (empty($existencias)): ?>
+            <p style="color:#64748b;margin:0;">Aún no hay existencias registradas. Registra la primera entrada en Almacén Central.</p>
+        <?php else: ?>
+            <table class="inv-table">
                 <thead>
                     <tr>
-                        <th>Código Componente</th>
-                        <th>Bolsa Madre</th>
-                        <th>Grupo</th>
-                        <th>Hemocomponente</th>
-                        <th>Fecha Caducidad (FEFO)</th>
-                        <th>Estatus</th>
-                        <th>Acción</th>
+                        <th>Unidad</th>
+                        <th>Clave</th>
+                        <th>Insumo</th>
+                        <th>Lote</th>
+                        <th>Caducidad</th>
+                        <th style="text-align:center;">Cantidad</th>
                     </tr>
                 </thead>
                 <tbody>
-                    <?php foreach ($hemocomponentes as $item): 
-                        $esCaducado = ($item['estado'] === 'caducado' || strtotime($item['fecha_caducidad']) < strtotime(date('Y-m-d')));
-                        $cClass     = 'comp-' . $item['tipo_componente'];
-                        $cLabel     = ['eritrocitos'=>'Eritrocitos (CE)', 'plasma'=>'Plasma (PFC)', 'plaquetas'=>'Plaquetas (CP)'][$item['tipo_componente']];
-                    ?>
-                        <tr style="<?= $esCaducado ? 'background:#fef2f2;' : '' ?>">
-                            <td><b style="font-family: monospace; font-size: 14px; color: #0f172a;"><?= e($item['codigo_componente']) ?></b></td>
-                            <td><span style="font-family: monospace; color: #64748b;"><?= e($item['folio_bolsa']) ?></span></td>
-                            <td><b style="color: #c1121f; font-size: 14px;"><?= e($item['tipo_sanguineo']) ?></b></td>
-                            <td><span class="badge-comp <?= $cClass ?>"><?= $cLabel ?></span></td>
-                            <td><b style="color: <?= $esCaducado ? '#dc2626' : '#0f172a' ?>;"><?= date('d/m/Y', strtotime($item['fecha_caducidad'])) ?></b></td>
-                            <td>
-                                <?php if ($esCaducado): ?>
-                                    <span style="background: #fee2e2; color: #991b1b; padding: 4px 10px; border-radius: 8px; font-weight: 800; font-size: 11px;">CADUCADO</span>
-                                <?php else: ?>
-                                    <span style="background: #dcfce7; color: #15803d; padding: 4px 10px; border-radius: 8px; font-weight: 800; font-size: 11px;">DISPONIBLE</span>
-                                <?php endif; ?>
-                            </td>
-                            <td>
-                                <form method="POST" style="margin: 0;" onsubmit="return confirm('¿Desechar este hemocomponente?')">
-                                    <input type="hidden" name="token" value="<?= e($_SESSION['csrf']) ?>">
-                                    <input type="hidden" name="accion" value="desechar_item">
-                                    <input type="hidden" name="item_id" value="<?= $item['id'] ?>">
-                                    <button type="submit" style="background: #f1f5f9; color: #dc2626; border: 1px solid #fecaca; padding: 5px 10px; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer;">Desechar</button>
-                                </form>
-                            </td>
-                        </tr>
+                    <?php foreach ($existencias as $e): ?>
+                    <tr>
+                        <td><?= htmlspecialchars($e['unidad']) ?></td>
+                        <td><strong><?= htmlspecialchars($e['clave']) ?></strong></td>
+                        <td><?= htmlspecialchars($e['insumo']) ?></td>
+                        <td><?= htmlspecialchars($e['numero_lote'] ?? 'N/A') ?></td>
+                        <td><?= !empty($e['fecha_caducidad']) ? date('d/m/Y', strtotime($e['fecha_caducidad'])) : 'N/A' ?></td>
+                        <td style="text-align:center;font-weight:700;"><?= (int)$e['cantidad'] ?> <small style="color:#64748b;"><?= htmlspecialchars($e['unidad_medida']) ?></small></td>
+                    </tr>
                     <?php endforeach; ?>
                 </tbody>
             </table>
-        </div>
-    <?php endif; ?>
+        <?php endif; ?>
+    </div>
+
+    <div class="inv-card">
+        <h3>Kardex — Últimos Movimientos Registrados</h3>
+        <?php if (empty($kardex)): ?>
+            <p style="color:#64748b;margin:0;">Aún no hay movimientos en el Kardex.</p>
+        <?php else: ?>
+            <table class="inv-table">
+                <thead>
+                    <tr>
+                        <th>Fecha</th>
+                        <th>Unidad</th>
+                        <th>Tipo</th>
+                        <th>Insumo</th>
+                        <th>Lote</th>
+                        <th style="text-align:center;">Cant.</th>
+                        <th>Observaciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($kardex as $k): ?>
+                    <tr>
+                        <td><?= date('d/m/Y H:i', strtotime($k['created_at'])) ?></td>
+                        <td><?= htmlspecialchars($k['unidad']) ?></td>
+                        <td style="text-transform:uppercase;font-weight:700;color:#0f3a8c;"><?= htmlspecialchars($k['tipo']) ?></td>
+                        <td><?= htmlspecialchars($k['insumo']) ?></td>
+                        <td><?= htmlspecialchars($k['numero_lote'] ?? 'N/A') ?></td>
+                        <td style="text-align:center;font-weight:700;"><?= (int)$k['cantidad'] ?></td>
+                        <td><?= htmlspecialchars($k['observaciones'] ?? '') ?></td>
+                    </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        <?php endif; ?>
+    </div>
 </div>
 
-<!-- Existencias por tipo -->
-<div class="panel">
-    <div class="panel-head">
-        <h2>Existencias por tipo de sangre</h2>
-        <small style="color:var(--muted)">Haz clic en un tipo para pre-seleccionarlo en los registros</small>
-    </div>
-    <div class="bags">
-        <?php foreach ($tipos as $t): $q = $stock[$t['tipo']] ?? 0;
-            [$nivel,$color] = $q <= 5 ? ['Bajo', '#e53950'] : ($q <= 15 ? ['Medio', '#ff9f43'] : ['Óptimo', '#22b573']);
-            $pct = min(100, (int)round($q / 30 * 100));
-        ?>
-        <div class="bag" style="--c:<?= $color ?>" onclick="elegirTipo('<?= e($t['id']) ?>')">
-            <div class="t"><?= e($t['tipo']) ?></div>
-            <div class="q"><?= $q ?></div>
-            <small>unidades · <?= $nivel ?></small>
-            <div class="bar"><i style="width:<?= $pct ?>%"></i></div>
-        </div>
-        <?php endforeach; ?>
-    </div>
-</div>
-
-<!-- Historial de Movimientos -->
-<div class="panel">
-    <div class="panel-head">
-        <h2>Últimos movimientos registrados</h2>
-        <input type="search" id="buscar" class="search" placeholder="Buscar..." onkeyup="filtrarHistorial()">
-    </div>
-    <?php if (!$historial): ?>
-        <div class="empty">Aún no hay movimientos. Registra la primera entrada.</div>
-    <?php else: ?>
-    <div class="table-wrap">
-    <table class="tbl" id="tablaHistorial">
-        <thead><tr><th>Fecha</th><th>Tipo</th><th>Movimiento</th><th>Unidades</th><th>Motivo</th><th>Stock resultante</th><th>Registró</th><th>Notas</th></tr></thead>
-        <tbody>
-        <?php foreach ($historial as $h): ?>
-            <tr>
-                <td><?= e(date('d/m/Y H:i', strtotime($h['creado']))) ?></td>
-                <td><b><?= e($h['tipo_sangre']) ?></b></td>
-                <td><span class="badge <?= $h['movimiento'] === 'entrada' ? 'b-ok' : 'b-bad' ?>"><?= e($h['movimiento']) ?></span></td>
-                <td><?= $h['movimiento'] === 'entrada' ? '+' : '−' ?><?= e($h['unidades']) ?></td>
-                <td><?= e($h['motivo']) ?></td>
-                <td><?= e($h['stock_resultante']) ?></td>
-                <td><?= e($h['usuario']) ?></td>
-                <td><?= e($h['notas']) ?></td>
-            </tr>
-        <?php endforeach; ?>
-        </tbody>
-    </table>
-    </div>
-    <?php endif; ?>
-</div>
-
-<!-- ESTRUCTURAS DE LOS MODALES -->
-
-<!-- Modal Entrada -->
-<div id="modalEntrada" class="modal-overlay">
+<?php if ($puedeOperarAlmacen): ?>
+<!-- MODAL ENTRADA -->
+<div id="mEntrada" class="modal-bg">
     <div class="modal-box">
-        <div class="modal-header head-entrada">
-            <h3>Registrar Entrada de Bolsas</h3>
-            <button class="modal-close" onclick="cerrarModal('modalEntrada')">&times;</button>
+        <div class="modal-hd" style="background:#059669;">
+            <span>Registrar Entrada de Insumos</span>
+            <span style="cursor:pointer;" onclick="document.getElementById('mEntrada').style.display='none'">✕</span>
         </div>
-        <form method="POST">
-            <input type="hidden" name="token" value="<?= e($_SESSION['csrf']) ?>">
-            <input type="hidden" name="movimiento" value="entrada">
-            <div class="modal-body">
-                <div class="form-group">
-                    <label>Tipo de sangre</label>
-                    <select name="tipo" class="sel-tipo-global" required>
-                        <?php foreach ($tipos as $t): ?>
-                            <option value="<?= e($t['id']) ?>"><?= e($t['tipo']) ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
-                <div class="form-group">
-                    <label>Unidades (bolsas)</label>
-                    <input type="number" name="unidades" min="1" placeholder="Ej. 5" required>
-                </div>
-                <div class="form-group">
-                    <label>Motivo</label>
-                    <select name="motivo" required>
-                        <option value="Donación en el banco">Donación en el banco</option>
-                        <option value="Donación en campaña">Donación en campaña</option>
-                        <option value="Traslado recibido">Traslado recibido</option>
-                        <option value="Otro">Otro</option>
-                    </select>
-                </div>
-                <div class="form-group">
-                    <label>Notas (opcional)</label>
-                    <input type="text" name="notas" maxlength="250" placeholder="Ej. procedencia, campaña, lote...">
-                </div>
+        <form method="POST" class="modal-bd">
+            <input type="hidden" name="accion" value="entrada">
+            <div>
+                <label>Insumo / Presentación</label>
+                <select name="insumo_id" required>
+                    <option value="">Selecciona...</option>
+                    <?php foreach ($insumos as $in): ?>
+                        <option value="<?= (int)$in['id'] ?>"><?= htmlspecialchars($in['clave'] . ' - ' . $in['nombre']) ?></option>
+                    <?php endforeach; ?>
+                </select>
             </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-cancel" onclick="cerrarModal('modalEntrada')">Cancelar</button>
-                <button type="submit" class="btn btn-confirm-entrada">Confirmar Entrada</button>
+            <div>
+                <label>Cantidad</label>
+                <input type="number" name="cantidad" min="1" required placeholder="Ej. 15">
             </div>
+            <div>
+                <label>Número de Lote</label>
+                <input type="text" name="numero_lote" placeholder="Ej. LOT-2026-01">
+            </div>
+            <div>
+                <label>Fecha de Caducidad</label>
+                <input type="date" name="fecha_caducidad">
+            </div>
+            <div>
+                <label>Observaciones</label>
+                <textarea name="observaciones" rows="2" placeholder="Marca, proveedor, remisión..."></textarea>
+            </div>
+            <button type="submit" class="btn-inv btn-in">Confirmar Entrada</button>
         </form>
     </div>
 </div>
 
-<!-- Modal Salida -->
-<div id="modalSalida" class="modal-overlay">
+<!-- MODAL ENVÍO -->
+<div id="mEnvio" class="modal-bg">
     <div class="modal-box">
-        <div class="modal-header head-salida">
-            <h3>Registrar Salida de Bolsas</h3>
-            <button class="modal-close" onclick="cerrarModal('modalSalida')">&times;</button>
+        <div class="modal-hd" style="background:#0284c7;">
+            <span>Registrar Salida / Envío a Unidad</span>
+            <span style="cursor:pointer;" onclick="document.getElementById('mEnvio').style.display='none'">✕</span>
         </div>
-        <form method="POST">
-            <input type="hidden" name="token" value="<?= e($_SESSION['csrf']) ?>">
-            <input type="hidden" name="movimiento" value="salida">
-            <div class="modal-body">
-                <div class="form-group">
-                    <label>Tipo de sangre</label>
-                    <select name="tipo" class="sel-tipo-global" required>
-                        <?php foreach ($tipos as $t): ?>
-                            <option value="<?= e($t['id']) ?>"><?= e($t['tipo']) ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
-                <div class="form-group">
-                    <label>Unidades (bolsas)</label>
-                    <input type="number" name="unidades" min="1" placeholder="Ej. 2" required>
-                </div>
-                <div class="form-group">
-                    <label>Motivo</label>
-                    <select name="motivo" required>
-                        <option value="Transfusión a paciente">Transfusión a paciente</option>
-                        <option value="Traslado a hospital">Traslado a hospital</option>
-                        <option value="Caducidad / merma">Caducidad / merma</option>
-                        <option value="Otro">Otro</option>
-                    </select>
-                </div>
-                <div class="form-group">
-                    <label>Notas (Hospital, Paciente, Lote)</label>
-                    <input type="text" name="notas" maxlength="250" placeholder="Ej. Paciente Juan Pérez, Hosp. General" required>
-                </div>
+        <form method="POST" class="modal-bd">
+            <input type="hidden" name="accion" value="envio">
+            <div>
+                <label>Unidad Hospitalaria Destino</label>
+                <select name="unidad_destino_id" required>
+                    <option value="">Selecciona...</option>
+                    <?php foreach ($unidades as $u): if ($u['tipo'] === 'hospital'): ?>
+                        <option value="<?= (int)$u['id'] ?>"><?= htmlspecialchars($u['codigo'] . ' - ' . $u['nombre']) ?></option>
+                    <?php endif; endforeach; ?>
+                </select>
             </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-cancel" onclick="cerrarModal('modalSalida')">Cancelar</button>
-                <button type="submit" class="btn btn-confirm-salida">Confirmar Salida</button>
+            <div>
+                <label>Insumo</label>
+                <select name="insumo_id" required>
+                    <option value="">Selecciona...</option>
+                    <?php foreach ($insumos as $in): ?>
+                        <option value="<?= (int)$in['id'] ?>"><?= htmlspecialchars($in['clave'] . ' - ' . $in['nombre']) ?></option>
+                    <?php endforeach; ?>
+                </select>
             </div>
+            <div>
+                <label>Lote disponible en Almacén Central</label>
+                <select name="lote_id" required>
+                    <option value="">Selecciona...</option>
+                    <?php foreach ($lotes as $l): ?>
+                        <option value="<?= (int)$l['id'] ?>"><?= htmlspecialchars($l['numero_lote']) ?> (Disp: <?= (int)$l['stock'] ?>)</option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div>
+                <label>Cantidad a enviar</label>
+                <input type="number" name="cantidad" min="1" required placeholder="Ej. 5">
+            </div>
+            <div>
+                <label>Observaciones / Personal que entrega</label>
+                <textarea name="observaciones" rows="2" placeholder="Ej. Envía Lic. Erika López, préstamo..."></textarea>
+            </div>
+            <button type="submit" class="btn-inv btn-out">Confirmar Envío (Generar Folio)</button>
         </form>
     </div>
 </div>
+<?php endif; ?>
 
-<script>
-/* Funciones para los Modales */
-function abrirModal(id) {
-    document.getElementById(id).style.display = 'flex';
-    // Pequeño delay para que aplique la transición de opacidad y transformación CSS
-    setTimeout(() => { document.getElementById(id).classList.add('active'); }, 10);
-}
-
-function cerrarModal(id) {
-    document.getElementById(id).classList.remove('active');
-    setTimeout(() => { document.getElementById(id).style.display = 'none'; }, 300);
-}
-
-/* Cerrar modal al hacer clic afuera del cuadro */
-document.querySelectorAll('.modal-overlay').forEach(overlay => {
-    overlay.addEventListener('click', function(e) {
-        if (e.target === this) cerrarModal(this.id);
-    });
-});
-
-/* Sincronizar el clic de las bolsas con los selectores de los modales */
-function elegirTipo(id){
-    document.querySelectorAll('.sel-tipo-global').forEach(sel => {
-        sel.value = id;
-    });
-    // Hacer scroll suave hacia los botones de acción para invitar a registrar
-    window.scrollTo({top: 0, behavior: 'smooth'});
-}
-
-/* Filtros de tablas */
-function filtrarInventario() {
-    var input = document.getElementById("filtroInv");
-    var filter = input.value.toUpperCase();
-    var table = document.getElementById("tablaInv");
-    if (!table) return;
-    var tr = table.getElementsByTagName("tr");
-    for (var i = 1; i < tr.length; i++) {
-        var txt = tr[i].textContent || tr[i].innerText;
-        tr[i].style.display = (txt.toUpperCase().indexOf(filter) > -1) ? "" : "none";
-    }
-}
-function filtrarHistorial() {
-    var input = document.getElementById("buscar");
-    var filter = input.value.toUpperCase();
-    var table = document.getElementById("tablaHistorial");
-    if (!table) return;
-    var tr = table.getElementsByTagName("tr");
-    for (var i = 1; i < tr.length; i++) {
-        var txt = tr[i].textContent || tr[i].innerText;
-        tr[i].style.display = (txt.toUpperCase().indexOf(filter) > -1) ? "" : "none";
-    }
-}
-</script>
-
-<?php require "layout/footer.php"; ?>
+<?php require_once __DIR__ . "/layout/footer.php"; ?>
