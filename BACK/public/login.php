@@ -50,7 +50,7 @@ if (!empty($_SESSION['bloqueado'])) { unset($_SESSION['bloqueado']); }
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Iniciar sesión · Banco de Sangre</title>
+<title>Iniciar sesión · ATR </title>
 <!-- Google reCAPTCHA v2 API -->
 <script src="https://www.google.com/recaptcha/api.js" async defer></script>
 <style>
@@ -227,15 +227,15 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
         </svg>
         <div class="pulso" aria-hidden="true"><span></span><span></span><span></span></div>
 
-        <div class="brand"><span class="lg"><svg class="i"><use href="#i-drop"/></svg></span>BANCO DE SANGRE</div>
+        <div class="brand"><span class="lg"><svg class="i"><use href="#i-drop"/></svg></span>ATR: MEDIC CENTER</div>
 
         <div class="hero">
-            <h1>Tu donación puede salvar vidas</h1>
-            <p>Cada donación puede ayudar hasta a 3 personas. Únete a nuestra comunidad de donantes y forma parte de esta red de vida.</p>
+            <h1>ALTA TECNOLOGIA EN RESONANCIA Y SERVICIOS MEDICOS</h1>
+            <p>Especialistas en Servicios de Imagenología y Equipamiento Médico..</p>
             <ul class="points">
-                <li><span class="ck"><svg class="i"><use href="#i-check"/></svg></span>Agenda tu cita en pocos minutos</li>
-                <li><span class="ck"><svg class="i"><use href="#i-check"/></svg></span>Consulta tu historial de donaciones</li>
-                <li><span class="ck"><svg class="i"><use href="#i-check"/></svg></span>Conoce los requisitos y a quién puedes ayudar</li>
+                <li><span class="ck"><svg class="i"><use href="#i-check"/></svg></span>Control de Inventario</li>
+<!--                 <li><span class="ck"><svg class="i"><use href="#i-check"/></svg></span>Consulta tu historial de donaciones</li>
+                <li><span class="ck"><svg class="i"><use href="#i-check"/></svg></span>Conoce los requisitos y a quién puedes ayudar</li> -->
             </ul>
         </div>
 
@@ -245,7 +245,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 
     <main class="main">
         <div class="box">
-            <div class="mbrand"><span class="lg"><svg class="i"><use href="#i-drop"/></svg></span>BANCO DE SANGRE</div>
+            <div class="mbrand"><span class="lg"><svg class="i"><use href="#i-drop"/></svg></span>ATR: MEDIC CENTER</div>
 
             <h2>Iniciar sesión</h2>
             <p class="sub">Bienvenido de nuevo. Ingresa tus datos para continuar.</p>
