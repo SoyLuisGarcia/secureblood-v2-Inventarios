@@ -49,6 +49,30 @@ function contar($db, $sql)
 }
 
 $totalUsuarios   = contar($db, "SELECT COUNT(*) FROM users");
+
+$stockCentral = contar($db, "SELECT COALESCE(SUM(e.cantidad),0) FROM existencias e INNER JOIN unidades u ON u.id = e.unidad_id WHERE u.tipo = 'central'");
+$solPendientes = contar($db, "SELECT COUNT(*) FROM solicitudes WHERE estado = 'pendiente'");
+$alertasStockBajo = contar($db, "SELECT COUNT(*) FROM (SELECT i.id FROM insumos i LEFT JOIN existencias e ON e.insumo_id = i.id WHERE i.activo = 1 GROUP BY i.id, i.stock_minimo HAVING COALESCE(SUM(e.cantidad),0) <= i.stock_minimo) t");
+$unidadesActivas = contar($db, "SELECT COUNT(*) FROM unidades WHERE tipo = 'hospital' AND activo = 1");
+
+$unidadesResumen = [];
+try {
+    $sqlUnidades = "
+        SELECT
+            u.id,
+            u.codigo,
+            u.nombre,
+            COALESCE((SELECT SUM(e.cantidad) FROM existencias e WHERE e.unidad_id = u.id), 0) AS stock_local,
+            COALESCE((SELECT COUNT(*) FROM solicitudes s WHERE s.unidad_solicitante_id = u.id AND s.estado = 'pendiente'), 0) AS sol_pendientes,
+            (SELECT MAX(en.fecha_envio) FROM envios en WHERE en.unidad_destino_id = u.id) AS ultimo_envio
+        FROM unidades u
+        WHERE u.tipo = 'hospital' AND u.activo = 1
+        ORDER BY u.id ASC
+    ";
+    $unidadesResumen = $db->query($sqlUnidades)->fetchAll(PDO::FETCH_ASSOC);
+} catch (Exception $e) {
+    $unidadesResumen = [];
+}
 $totalDonantes   = contar($db, "SELECT COUNT(*) FROM donantes");
 $citasPendientes = contar($db, "SELECT COUNT(*) FROM citas WHERE estado = 'pendiente'");
 $totalInventario = contar($db, "SELECT COUNT(*) FROM inventario");
