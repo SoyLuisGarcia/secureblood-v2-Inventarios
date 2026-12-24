@@ -463,25 +463,25 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
         </svg>
         <div class="pulso" aria-hidden="true"><span></span><span></span><span></span></div>
 
-        <div class="brand"><span class="lg"><svg class="i"><use href="#i-drop"/></svg></span>BANCO DE SANGRE</div>
+        <div class="brand"><span class="lg"><svg class="i"><use href="#i-drop"/></svg></span>ATR: DIAGNOSTIC CENTER</div>
 
         <div class="hero">
-            <h1>Únete y salva vidas</h1>
-            <p>Cada donación puede ayudar hasta a 3 personas. Únete a nuestra comunidad de donantes y forma parte de esta red de vida.</p>
+            <h1>ALTA TECNOLOGIA EN RESONANCIA Y SERVICIOS MEDICOS</h1>
+            <p>Trabajamos para ser un aliado estratégico en la provisión de servicios de imagenología y equipamiento médico, ofreciendo soluciones confiables y tecnológicamente avanzadas</p>
             <ul class="points">
-                <li><span class="ck"><svg class="i"><use href="#i-check"/></svg></span>Agenda tu cita en pocos minutos</li>
-                <li><span class="ck"><svg class="i"><use href="#i-check"/></svg></span>Consulta tu historial de donaciones</li>
-                <li><span class="ck"><svg class="i"><use href="#i-check"/></svg></span>Conoce los requisitos y a quién puedes ayudar</li>
+                <li><span class="ck"><svg class="i"><use href="#i-check"/></svg></span>Registro de nuevos usuarios</li>
+<!--                 <li><span class="ck"><svg class="i"><use href="#i-check"/></svg></span>Consulta tu historial de donaciones</li>
+                <li><span class="ck"><svg class="i"><use href="#i-check"/></svg></span>Conoce los requisitos y a quién puedes ayudar</li> -->
             </ul>
         </div>
 
-        <div class="foot">Sistema de gestión del Banco de Sangre</div>
+        <div class="foot">Sistema de gestión de Inventario.</div>
         <div class="mark"><svg viewBox="0 0 24 24"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg></div>
     </aside>
 
     <main class="main">
         <div class="box">
-            <div class="mbrand"><span class="lg"><svg class="i"><use href="#i-drop"/></svg></span>BANCO DE SANGRE</div>
+            <div class="mbrand"><span class="lg"><svg class="i"><use href="#i-drop"/></svg></span>ATR: DIAGNOSTIC CENTER</div>
 
             <div class="steps">
                 <div class="s <?= $paso === 1 ? 'on' : 'done' ?>"><span class="n">1</span>Tus datos</div>
