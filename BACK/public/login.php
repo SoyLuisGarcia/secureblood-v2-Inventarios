@@ -54,7 +54,7 @@ if (!empty($_SESSION['bloqueado'])) { unset($_SESSION['bloqueado']); }
 <!-- Google reCAPTCHA v2 API -->
 <script src="https://www.google.com/recaptcha/api.js" async defer></script>
 <style>
-/* :root{--red:#c1121f;--red-dark:#8f0d1f;--red-light:#e63946;--red-soft:#fdecee;--ink:#2b2d42;--muted:#6c757d;--bg:#fbf7f6} color rojo anterior*/
+/* :root{--red:#c1121f;--red-dark:#8f0d1f;--red-light:#e63946;--red-soft:#fdecee;--ink:#2b2d42;--muted:#6c757d;--bg:#fbf7f6} color rojo*/
 :root {
     --red: #368F91;
     --red-dark: #368F91;
@@ -73,9 +73,18 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .auth{display:grid;grid-template-columns:1.05fr .95fr;min-height:100vh}
 
 /* ---------- PANEL IZQUIERDO ANIMADO ---------- */
-.side{position:relative;overflow:hidden;color:#fff;padding:56px 60px;display:flex;flex-direction:column;justify-content:space-between;background:linear-gradient(140deg,#5e0914,#a50f1d 45%,#e63946);background-size:160% 160%;animation:fondo 14s ease-in-out infinite alternate}
-.side::before{content:"";position:absolute;width:520px;height:520px;border-radius:50%;background:rgba(255,255,255,.07);right:-190px;top:-170px;animation:flota 16s ease-in-out infinite alternate}
-.side::after{content:"";position:absolute;width:340px;height:340px;border-radius:50%;background:rgba(255,255,255,.06);left:-120px;bottom:-130px;animation:flota 19s ease-in-out infinite alternate-reverse}
+.side{position:relative;overflow:hidden;color:#fff;padding:56px 60px;display:flex;flex-direction:column;justify-content:space-between;    background: linear-gradient(
+        140deg,
+        #368F91,
+        #4BAFB0 45%,
+        #368F91
+    );
+    background-size: 160% 160%;
+    animation: fondo 14s ease-in-out infinite alternate;}
+.side::before{content:"";position:absolute;width:520px;height:520px;border-radius:50%;background: rgba(208,248,240,.18);;right:-190px;top:-170px;animation:flota 16s ease-in-out infinite alternate}
+.side::after{content:"";position:absolute;width:340px;height:340px;border-radius:50%;.side::after {
+    background: rgba(208,248,240,.13);
+}   ;left:-120px;bottom:-130px;animation:flota 19s ease-in-out infinite alternate-reverse}
 .side .mark{position:absolute;right:50px;bottom:60px;width:210px;height:210px;opacity:.13;z-index:0;animation:latido 2.4s ease-in-out infinite}
 .side .mark svg{width:100%;height:100%;fill:#fff;stroke:none}
 .side > *{position:relative;z-index:1}
@@ -103,9 +112,18 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .gota::after{content:"";position:absolute;left:24%;top:24%;width:22%;height:22%;border-radius:50%;background:rgba(255,255,255,.55)}
 
 .cel{position:absolute;left:-130px;top:var(--y);width:var(--t);height:var(--t);border-radius:50%;
-     background:radial-gradient(circle at 50% 50%,rgba(90,0,12,.45) 0 22%,rgba(255,255,255,.22) 36% 100%);
-     box-shadow:inset 0 0 0 2px rgba(255,255,255,.13),0 0 18px rgba(255,255,255,.08);
-     filter:blur(var(--b,0px));animation:deriva var(--d) linear infinite;animation-delay:var(--r)}
+      background: radial-gradient( circle at 50% 50%,
+        rgba(54,143,145,.65) 0 22%,
+        rgba(208,248,240,.35) 36% 100%
+    );
+
+    box-shadow:
+        inset 0 0 0 2px rgba(208,248,240,.35),
+        0 0 18px rgba(208,248,240,.18);
+
+    filter: blur(var(--b,0px));
+    animation: deriva var(--d) linear infinite;
+    animation-delay: var(--r);}
 
 .side .ola{left:0;bottom:0;width:100%;height:130px;overflow:hidden}
 .ola svg{position:absolute;left:0;bottom:0;width:200%;height:100%}
