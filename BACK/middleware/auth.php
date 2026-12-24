@@ -100,7 +100,7 @@ if (!function_exists('requerirRol')) {
             'err', 
             'Acceso denegado: No tienes los permisos necesarios para acceder a este mÃ³dulo.'
         ];
-        header("Location: dashboard.php");
+        header("Location: /BACK/public/dashboard_admin.php");
         exit;
     }
 }

@@ -3,7 +3,7 @@ ob_start();
 require_once __DIR__ . "/../../middleware/auth.php";
 require_once __DIR__ . "/../../config/database.php";
 
-requerirRol(['admin', 'medico', 'laboratorio']);
+requerirRol(['admin', 'administrador', 'almacen', 'responsable_unidad', 'personal_unidad', 'consulta', 'medico', 'laboratorio']);
 chdir(__DIR__ . '/..');
 
 $db = $conexion;
@@ -18,14 +18,14 @@ $tiposValidos = [
     'inventario' => ['droplet',   'Inventario', 'Existencias de sangre'],
 ];
 
-if (in_array($rolUsuario, ['admin', 'medico'])) {
+if (in_array($rolUsuario, ['admin', 'administrador', 'medico'])) {
     $tiposValidos['suive'] = ['activity', 'Epidemiología (SUIVE)', 'Reporte sanitario NOM-035'];
 }
 
 $tipo = $_GET['tipo'] ?? '';
 if (!isset($tiposValidos[$tipo])) $tipo = '';
 
-if ($tipo === 'suive' && !in_array($rolUsuario, ['admin', 'medico'])) {
+if ($tipo === 'suive' && !in_array($rolUsuario, ['admin', 'administrador', 'medico'])) {
     die("Error de seguridad: No cuentas con los privilegios clínicos (HIPAA) para consultar datos epidemiológicos.");
 }
 
