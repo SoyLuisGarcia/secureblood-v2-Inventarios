@@ -17,7 +17,7 @@ $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_SILENT);
 
 // AUTO-REPARACIÓN PREVENTIVA: Columna rol
 try {
-    if (!$db->query("SHOW COLUMNS FROM users LEFT JOIN unidades un ON un.id = users.unidad_id LIKE 'rol'")->fetch()) {
+    if (!$db->query("SHOW COLUMNS FROM users LIKE 'rol'")->fetch()) {
         $db->exec("ALTER TABLE users ADD COLUMN rol VARCHAR(50) DEFAULT 'usuario'");
     }
 } catch (Throwable $ex) {}
@@ -40,7 +40,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['accion'] ?? '') === 'elimi
     } elseif ($uid > 0) {
         try {
             // Arquitectura PDO pura con sentencias preparadas
-            $st = $db->prepare("DELETE FROM users LEFT JOIN unidades un ON un.id = users.unidad_id WHERE id = :id");
+            $st = $db->prepare("DELETE FROM users WHERE id = :id");
             $st->execute([':id' => $uid]);
             
             $_SESSION['flash'] = $st->rowCount()
@@ -228,7 +228,11 @@ require "layout/header.php";
             $esYo = ((int)$u['id'] === (int)($_SESSION['user']['id'] ?? 0));
             
             $badgeCls = 'b-info';
-            if ($rolMostrar === 'admin') $badgeCls = 'b-info';
+            if (in_array($rolMostrar, ['admin','administrador'], true)) $badgeCls = 'b-info';
+            elseif ($rolMostrar === 'almacen') $badgeCls = 'b-warn';
+            elseif ($rolMostrar === 'responsable_unidad') $badgeCls = 'b-ok';
+            elseif ($rolMostrar === 'personal_unidad') $badgeCls = 'b-info';
+            elseif ($rolMostrar === 'consulta') $badgeCls = 'b-ghost';
             elseif ($rolMostrar === 'medico') $badgeCls = 'b-ok';
             elseif ($rolMostrar === 'laboratorio') $badgeCls = 'b-warn';
             elseif ($rolMostrar === 'recepcion') $badgeCls = 'b-info';
@@ -239,7 +243,8 @@ require "layout/header.php";
                 <td><b><?= e($u['nombre']) ?></b></td>
                 <td><?= e($u['correo']) ?></td>
                 <td><?= e($u['telefono'] ?: '—') ?></td>
-                <td><span class="badge <?= $badgeCls ?>"><?= e(ucfirst($rolMostrar)) ?></span></td>
+                <td><?= e(!empty($u['unidad_codigo']) ? $u['unidad_codigo'] . ' - ' . $u['unidad_nombre'] : 'Sin unidad') ?></td>
+                <td><span class="badge <?= $badgeCls ?>"><?= e(ucfirst(str_replace('_', ' ', $rolMostrar))) ?></span></td>
                 <td>
                     <a href="editar_usuario.php?id=<?= e($u['id']) ?>" class="btn btn-sm">Editar</a>
                     <?php if (!$esYo): ?>
