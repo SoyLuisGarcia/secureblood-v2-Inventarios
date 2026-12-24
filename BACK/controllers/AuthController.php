@@ -137,6 +137,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 $rolBD = strtolower(trim($user['rol'] ?? ($user['permiso'] ?? 'usuario')));
                 $user['rol']     = $rolBD;
                 $user['permiso'] = $rolBD;
+                $user['unidad_id'] = isset($user['unidad_id']) && $user['unidad_id'] !== null ? (int)$user['unidad_id'] : 1;
 
                 // VERIFICAR DISPOSITIVO DE CONFIANZA (30 DÃAS)
                 $cookieName = '2fa_trusted_' . md5($user['id']);
@@ -144,6 +145,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
                 if ($hasTrustedCookie) {
                     $_SESSION['user'] = $user;
+                    $_SESSION['unidad_id'] = isset($user['unidad_id']) && $user['unidad_id'] !== null ? (int)$user['unidad_id'] : 1;
+                    $_SESSION['rol'] = $user['rol'] ?? 'consulta';
 
                     sg_registrar_bitacora($db, $correoIn, 'LOGIN_EXITO', 'Inicio de sesiÃ³n exitoso (Dispositivo recordado por 30 dÃ­as)', $user['id'], $user['rol']);
 
@@ -156,7 +159,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                         exit;
                     }
 
-                    if (in_array($rolBD, ['admin', 'medico', 'doctor', 'laboratorio', 'recepcion'], true)) {
+                    if (in_array($rolBD, ['admin', 'administrador', 'almacen', 'responsable_unidad', 'personal_unidad', 'consulta', 'medico', 'doctor', 'laboratorio', 'recepcion'], true)) {
                         if ($rolBD === 'laboratorio') {
                             header("Location: $baseURL/laboratorio.php");
                         } elseif ($rolBD === 'recepcion') {
@@ -171,6 +174,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 }
 
                 $_SESSION['user'] = $user;
+                    $_SESSION['unidad_id'] = isset($user['unidad_id']) && $user['unidad_id'] !== null ? (int)$user['unidad_id'] : 1;
+                    $_SESSION['rol'] = $user['rol'] ?? 'consulta';
                 header("Location: $baseURL/dashboard.php");
                 exit;
                 // 2FA desactivado temporalmente:
@@ -306,6 +311,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         if ($codeEntered === ($_SESSION['2fa_code'] ?? '')) {
             $user = $_SESSION['2fa_pending_user'];
             $_SESSION['user'] = $user;
+                    $_SESSION['unidad_id'] = isset($user['unidad_id']) && $user['unidad_id'] !== null ? (int)$user['unidad_id'] : 1;
+                    $_SESSION['rol'] = $user['rol'] ?? 'consulta';
 
             if (!empty($_POST['remember_device'])) {
                 $cookieName = '2fa_trusted_' . md5($user['id']);
@@ -327,7 +334,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             }
 
             $rolBD = $user['rol'];
-            if (in_array($rolBD, ['admin', 'medico', 'doctor', 'laboratorio', 'recepcion'], true)) {
+            if (in_array($rolBD, ['admin', 'administrador', 'almacen', 'responsable_unidad', 'personal_unidad', 'consulta', 'medico', 'doctor', 'laboratorio', 'recepcion'], true)) {
                 if ($rolBD === 'laboratorio') {
                     header("Location: $baseURL/laboratorio.php");
                 } elseif ($rolBD === 'recepcion') {

@@ -2,7 +2,7 @@
 require_once "../middleware/auth.php";
 require_once "../config/database.php";
 
-if (($_SESSION['user']['permiso'] ?? '') != "admin") {
+if (!in_array(strtolower(trim($_SESSION['user']['rol'] ?? ($_SESSION['user']['permiso'] ?? ''))), ['admin', 'administrador'], true)) {
     header("Location: dashboard.php");
     exit;
 }
@@ -37,8 +37,16 @@ function prepararPassword(PDO $db, $plain)
     return $hay ? password_hash($plain, PASSWORD_DEFAULT) : $plain;
 }
 
-$error  = '';
-$rolSel = (($_POST['rol'] ?? 'usuario') === 'admin') ? 'admin' : 'usuario';
+$unidades = [];
+try {
+    $unidades = $db->query("SELECT id, codigo, nombre, tipo FROM unidades WHERE activo = 1 ORDER BY id ASC")->fetchAll(PDO::FETCH_ASSOC);
+} catch (Throwable $e) { $unidades = []; }
+
+$rolesValidos = ['administrador', 'almacen', 'responsable_unidad', 'personal_unidad', 'consulta', 'admin', 'usuario'];
+$error     = '';
+$rolSel    = strtolower(trim($_POST['rol'] ?? 'personal_unidad'));
+if (!in_array($rolSel, $rolesValidos, true)) { $rolSel = 'personal_unidad'; }
+$unidadSel = (int)($_POST['unidad_id'] ?? ($unidades[0]['id'] ?? 1));
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $nombre   = trim($_POST['nombre'] ?? '');
@@ -56,7 +64,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($st->fetchColumn() > 0) {
                 $error = 'Ya existe un usuario con ese correo.';
             } else {
-                $campos = ['nombre' => $nombre, 'correo' => $correo, 'password' => prepararPassword($db, $password)];
+                $campos = ['nombre' => $nombre, 'correo' => $correo, 'password' => prepararPassword($db, $password), 'unidad_id' => $unidadSel];
                 $vr = valorColumna($db, 'rol', $rolSel);     if ($vr !== null) $campos['rol'] = $vr;
                 $vp = valorColumna($db, 'permiso', $rolSel); if ($vp !== null) $campos['permiso'] = $vp;
 
@@ -152,22 +160,60 @@ require "layout/header.php";
             </div>
 
             <div class="field">
-                <label class="lbl">Tipo de acceso</label>
+                <label class="lbl" for="unidad_id">Unidad / Hospital asignado</label>
+                <select id="unidad_id" name="unidad_id" required style="width:100%;padding:12px 14px;border:1.5px solid #e2e8f0;border-radius:10px;font-size:14.5px;font-family:inherit;background:#fff;color:var(--text);">
+                    <?php if (!empty($unidades)): ?>
+                        <?php foreach ($unidades as $u): ?>
+                            <option value="<?= (int)$u['id'] ?>" <?= $unidadSel === (int)$u['id'] ? 'selected' : '' ?>>
+                                <?= e($u['codigo'] . ' - ' . $u['nombre']) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    <?php else: ?>
+                        <option value="1" selected>Almacén Central (ID 1)</option>
+                    <?php endif; ?>
+                </select>
+            </div>
+            <div class="field">
+                <label class="lbl">Rol en el sistema</label>
                 <div class="roles">
                     <label class="role">
-                        <input type="radio" name="rol" value="usuario" <?= $rolSel === 'usuario' ? 'checked' : '' ?>>
-                        <div class="box">
-                            <div class="ic"><?= icono('user', 22) ?></div>
-                            <b>Usuario</b>
-                            <small>Paciente o donante. Agenda citas, se registra como donante y consulta su historial.</small>
-                        </div>
-                    </label>
-                    <label class="role">
-                        <input type="radio" name="rol" value="admin" <?= $rolSel === 'admin' ? 'checked' : '' ?>>
+                        <input type="radio" name="rol" value="administrador" <?= in_array($rolSel, ['admin','administrador'], true) ? 'checked' : '' ?>>
                         <div class="box">
                             <div class="ic"><?= icono('settings', 22) ?></div>
                             <b>Administrador</b>
-                            <small>Gestiona usuarios, donantes, citas, inventario y reportes.</small>
+                            <small>Control global del sistema, usuarios, unidades y reportes.</small>
+                        </div>
+                    </label>
+                    <label class="role">
+                        <input type="radio" name="rol" value="almacen" <?= $rolSel === 'almacen' ? 'checked' : '' ?>>
+                        <div class="box">
+                            <div class="ic"><?= icono('box', 22) ?></div>
+                            <b>Almacén</b>
+                            <small>Gestiona entradas, lotes, autorización y envíos desde Almacén Central.</small>
+                        </div>
+                    </label>
+                    <label class="role">
+                        <input type="radio" name="rol" value="responsable_unidad" <?= $rolSel === 'responsable_unidad' ? 'checked' : '' ?>>
+                        <div class="box">
+                            <div class="ic"><?= icono('user', 22) ?></div>
+                            <b>Responsable de unidad</b>
+                            <small>Solicita insumos, confirma recepciones y supervisa su hospital.</small>
+                        </div>
+                    </label>
+                    <label class="role">
+                        <input type="radio" name="rol" value="personal_unidad" <?= $rolSel === 'personal_unidad' ? 'checked' : '' ?>>
+                        <div class="box">
+                            <div class="ic"><?= icono('user', 22) ?></div>
+                            <b>Personal de unidad</b>
+                            <small>Registra atenciones, consumos y consulta existencias de su unidad.</small>
+                        </div>
+                    </label>
+                    <label class="role">
+                        <input type="radio" name="rol" value="consulta" <?= $rolSel === 'consulta' ? 'checked' : '' ?>>
+                        <div class="box">
+                            <div class="ic"><?= icono('eye', 22) ?></div>
+                            <b>Consulta</b>
+                            <small>Solo lectura para revisar existencias, movimientos y reportes.</small>
                         </div>
                     </label>
                 </div>

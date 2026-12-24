@@ -1,24 +1,28 @@
 <?php
-
 require_once "../config/database.php";
 
 $db = $conexion;
 
-$nombre = $_POST['nombre'];
-$correo = $_POST['correo'];
-$password = $_POST['password'];
-$rol = $_POST['rol'];
+$nombre    = trim($_POST['nombre'] ?? '');
+$correo    = trim($_POST['correo'] ?? '');
+$password  = $_POST['password'] ?? '';
+$rol       = strtolower(trim($_POST['rol'] ?? 'personal_unidad'));
+$unidad_id = isset($_POST['unidad_id']) ? (int)$_POST['unidad_id'] : 1;
 
-$sql = "INSERT INTO users(nombre,correo,password,rol)
-VALUES(?,?,?,?)";
+$hash = password_hash($password, PASSWORD_DEFAULT);
+
+$sql = "INSERT INTO users(nombre, correo, password, rol, permiso, unidad_id)
+        VALUES(?, ?, ?, ?, ?, ?)";
 
 $stmt = $db->prepare($sql);
-
 $stmt->execute([
-$nombre,
-$correo,
-$password,
-$rol
+    $nombre,
+    $correo,
+    $hash,
+    $rol,
+    $rol,
+    $unidad_id
 ]);
 
 header("Location: ../public/usuarios.php");
+exit;

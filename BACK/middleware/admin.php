@@ -1,12 +1,15 @@
 <?php
-session_start();
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 
-if(!isset($_SESSION['user'])){
+if (!isset($_SESSION['user'])) {
     header("Location: ../public/login.php");
     exit;
 }
 
-if($_SESSION['user']['rol'] != "admin"){
+$rolActual = strtolower(trim((string)($_SESSION['user']['rol'] ?? ($_SESSION['user']['permiso'] ?? ''))));
+if (!in_array($rolActual, ['admin', 'administrador'], true)) {
     header("Location: ../public/dashboard.php");
     exit;
 }

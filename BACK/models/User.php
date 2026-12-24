@@ -9,6 +9,7 @@ class User {
     public function __construct($db) {
         $this->db = $db;
         $this->asegurarColumnaPasswordUpdated();
+        $this->asegurarColumnaUnidadId();
     }
 
     private function asegurarColumnaPasswordUpdated() {
@@ -22,6 +23,17 @@ class User {
         }
     }
 
+    private function asegurarColumnaUnidadId() {
+        try {
+            $columna = $this->db->query("SHOW COLUMNS FROM users LIKE 'unidad_id'")->fetch();
+            if (!$columna) {
+                $this->db->exec("ALTER TABLE users ADD COLUMN unidad_id INT NULL DEFAULT 1");
+            }
+        } catch (Throwable $e) {
+            error_log('[USER MODEL] Error comprobando columna unidad_id: ' . $e->getMessage());
+        }
+    }
+
     private function sanitizarNombre($nombre) {
         $clean = preg_replace('/[^a-zA-ZáéíóúÁÉÍÓÚñÑ\s\.\'-]/u', '', (string)$nombre);
         return mb_convert_case(mb_strtolower(trim($clean), 'UTF-8'), MB_CASE_TITLE, 'UTF-8');
@@ -31,7 +43,7 @@ class User {
         return preg_replace('/\D/', '', (string)$telefono);
     }
 
-    public function register($nombre, $correo, $telefono, $password) {
+    public function register($nombre, $correo, $telefono, $password, $unidadId = 1) {
         $nombreFormateado = $this->sanitizarNombre($nombre);
         $correoLimpio     = strtolower(trim($correo));
         $telLimpio        = $this->sanitizarTelefono($telefono);
@@ -55,18 +67,18 @@ class User {
         try {
             $hasPermiso = $this->db->query("SHOW COLUMNS FROM users LIKE 'permiso'")->fetch();
             if ($hasPermiso) {
-                $sql = "INSERT INTO users (nombre, correo, telefono, password, rol, permiso, password_updated_at) 
-                        VALUES (?, ?, AES_ENCRYPT(?, '$key'), ?, ?, ?, NOW())";
+                $sql = "INSERT INTO users (nombre, correo, telefono, password, rol, permiso, unidad_id, password_updated_at) 
+                        VALUES (?, ?, AES_ENCRYPT(?, '$key'), ?, ?, ?, ?, NOW())";
                 $stmt = $this->db->prepare($sql);
-                return $stmt->execute([$nombreFormateado, $correoLimpio, $telLimpio, $hash, $rol, $permiso]);
+                return $stmt->execute([$nombreFormateado, $correoLimpio, $telLimpio, $hash, $rol, $permiso, (int)$unidadId]);
             }
         } catch (Throwable $e) { }
 
-        $sql = "INSERT INTO users (nombre, correo, telefono, password, rol, password_updated_at) 
-                VALUES (?, ?, AES_ENCRYPT(?, '$key'), ?, ?, NOW())";
+        $sql = "INSERT INTO users (nombre, correo, telefono, password, rol, unidad_id, password_updated_at) 
+                VALUES (?, ?, AES_ENCRYPT(?, '$key'), ?, ?, ?, NOW())";
         $stmt = $this->db->prepare($sql);
 
-        return $stmt->execute([$nombreFormateado, $correoLimpio, $telLimpio, $hash, $rol]);
+        return $stmt->execute([$nombreFormateado, $correoLimpio, $telLimpio, $hash, $rol, (int)$unidadId]);
     }
 
     public function promoverAdmin($id) {
@@ -139,6 +151,12 @@ class User {
                 WHERE id = ?";
         $stmt = $this->db->prepare($sql);
         return $stmt->execute([$nombreFormateado, $correoLimpio, $telLimpio, $ciudadFormateada, $tipoSanguineo, (int)$id]);
+    }
+
+    public function actualizarUnidad($id, $unidadId) {
+        $sql = "UPDATE users SET unidad_id = ? WHERE id = ?";
+        $stmt = $this->db->prepare($sql);
+        return $stmt->execute([(int)$unidadId, (int)$id]);
     }
 
     public function actualizarPassword($id, $nuevaPassword) {

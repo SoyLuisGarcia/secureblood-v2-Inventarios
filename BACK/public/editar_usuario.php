@@ -3,7 +3,7 @@ require_once "../middleware/auth.php";
 require_once "../config/database.php";
 
 if (function_exists('requerirRol')) {
-    requerirRol(['admin']);
+    requerirRol(['admin', 'administrador']);
 } elseif (($_SESSION['user']['permiso'] ?? '') != "admin" && ($_SESSION['user']['rol'] ?? '') != "admin") {
     header("Location: dashboard.php");
     exit;
@@ -32,7 +32,12 @@ if (!$user) {
 }
 
 // Catálogo de roles permitidos
-$rolesValidos = ['usuario', 'recepcion', 'medico', 'laboratorio', 'admin'];
+$unidades = [];
+try {
+    $unidades = $db->query("SELECT id, codigo, nombre, tipo FROM unidades WHERE activo = 1 ORDER BY id ASC")->fetchAll(PDO::FETCH_ASSOC);
+} catch (Throwable $ex) { $unidades = []; }
+
+$rolesValidos = ['administrador', 'almacen', 'responsable_unidad', 'personal_unidad', 'consulta', 'admin', 'usuario', 'recepcion', 'medico', 'laboratorio'];
 
 // Determinar el rol actual
 $rolActual = strtolower(trim($user['rol'] ?? ($user['permiso'] ?? 'usuario')));
@@ -48,7 +53,8 @@ $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $nombre   = trim($_POST['nombre'] ?? '');
     $correo   = trim($_POST['correo'] ?? '');
-    $rolNuevo = strtolower(trim($_POST['rol'] ?? $rolActual));
+    $rolNuevo    = strtolower(trim($_POST['rol'] ?? $rolActual));
+    $unidadNueva = isset($_POST['unidad_id']) ? (int)$_POST['unidad_id'] : (int)($user['unidad_id'] ?? 1);
 
     if (!in_array($rolNuevo, $rolesValidos, true)) {
         $rolNuevo = 'usuario';
@@ -70,8 +76,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $error = 'Ya existe otro usuario registrado con ese mismo correo electrónico.';
             } else {
                 // Guardar directamente en ambas columnas sin degradar el valor
-                $stUp = $db->prepare("UPDATE users SET nombre = ?, correo = ?, rol = ?, permiso = ? WHERE id = ?");
-                $stUp->execute([$nombre, $correo, $rolNuevo, $rolNuevo, $id]);
+                $stUp = $db->prepare("UPDATE users SET nombre = ?, correo = ?, rol = ?, permiso = ?, unidad_id = ? WHERE id = ?");
+                $stUp->execute([$nombre, $correo, $rolNuevo, $rolNuevo, $unidadNueva, $id]);
 
                 $_SESSION['flash'] = ['ok', 'Usuario actualizado correctamente con el rol: ' . ucfirst($rolNuevo)];
                 header("Location: usuarios.php");
@@ -264,6 +270,21 @@ require "layout/header.php";
                 <input type="email" id="correo" name="correo" value="<?= e($user['correo']) ?>" required>
             </div>
 
+            <div class="field">
+                <label class="lbl" for="unidad_id">Unidad / Hospital asignado *</label>
+                <select id="unidad_id" name="unidad_id" required style="width:100%;padding:12px 14px;border:1.5px solid #cbd5e1;border-radius:12px;font-size:14px;font-family:inherit;background:#fff;color:#0f172a;">
+                    <?php $uActual = (int)($user['unidad_id'] ?? 1); ?>
+                    <?php if (!empty($unidades)): ?>
+                        <?php foreach ($unidades as $u): ?>
+                            <option value="<?= (int)$u['id'] ?>" <?= $uActual === (int)$u['id'] ? 'selected' : '' ?>>
+                                <?= e($u['codigo'] . ' - ' . $u['nombre']) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    <?php else: ?>
+                        <option value="1" selected>Almacén Central (ID 1)</option>
+                    <?php endif; ?>
+                </select>
+            </div>
             <div class="field">
                 <label class="lbl">Tipo de acceso / Rol hospitalario *</label>
                 <div class="roles">

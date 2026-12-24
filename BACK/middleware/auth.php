@@ -43,7 +43,7 @@ if (!function_exists('obtenerRolUsuario')) {
  */
 if (!function_exists('esAdmin')) {
     function esAdmin() {
-        return obtenerRolUsuario() === 'admin';
+        return in_array(obtenerRolUsuario(), ['admin', 'administrador'], true);
     }
 }
 
@@ -87,7 +87,7 @@ if (!function_exists('requerirRol')) {
         $rolActual = obtenerRolUsuario();
         
         // Administrador conserva acceso total por jerarquÃ­a
-        if ($rolActual === 'admin') {
+        if (in_array($rolActual, ['admin', 'administrador'], true)) {
             return true;
         }
 
@@ -138,5 +138,39 @@ if (!function_exists('notificarAdmins')) {
             error_log("Error al notificar admins: " . $e->getMessage());
             return false;
         }
+    }
+}
+
+/**
+ * Retorna el ID de la unidad/hospital asignada al usuario autenticado.
+ */
+if (!function_exists('obtenerUnidadUsuario')) {
+    function obtenerUnidadUsuario() {
+        $unidadId = $_SESSION['user']['unidad_id'] ?? ($_SESSION['unidad_id'] ?? 1);
+        return (int)$unidadId;
+    }
+}
+
+if (!function_exists('esAlmacen')) {
+    function esAlmacen() {
+        return in_array(obtenerRolUsuario(), ['admin', 'administrador', 'almacen'], true);
+    }
+}
+
+if (!function_exists('esResponsableUnidad')) {
+    function esResponsableUnidad() {
+        return in_array(obtenerRolUsuario(), ['admin', 'administrador', 'responsable_unidad'], true);
+    }
+}
+
+if (!function_exists('esPersonalUnidad')) {
+    function esPersonalUnidad() {
+        return in_array(obtenerRolUsuario(), ['admin', 'administrador', 'responsable_unidad', 'personal_unidad'], true);
+    }
+}
+
+if (!function_exists('esConsulta')) {
+    function esConsulta() {
+        return obtenerRolUsuario() === 'consulta';
     }
 }
