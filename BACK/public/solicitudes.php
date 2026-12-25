@@ -181,7 +181,7 @@ foreach ($solicitudes as $s) {
 $flash = $_SESSION['flash'] ?? null;
 unset($_SESSION['flash']);
 
-$pageTitle = "Solicitudes de Transfusión";
+$pageTitle = "Solicitudes de Insumos";
 $active    = "solicitudes";
 require "layout/header.php";
 ?>
@@ -233,8 +233,8 @@ require "layout/header.php";
     <div class="panel-box">
         <div class="head-row">
             <div>
-                <h1>Gestión de Solicitudes Hospitalarias y Transfusión</h1>
-                <p>Recepción de peticiones de quirófano/piso, pruebas cruzadas de compatibilidad y despacho trazable de hemocomponentes.</p>
+                <h1>Gestión de Solicitudes de Insumos</h1>
+                <p>Recepción de peticiones de Unidades Hospitalarias para la gestión de insumos médicos.</p>
             </div>
             <div>
                 <?php if ($puedeCrearSolicitud): ?>
@@ -265,7 +265,7 @@ require "layout/header.php";
             </div>
             <div>
                 <div class="metric-val"><?= $cntUrgentes ?></div>
-                <div class="metric-lbl">Urgencias Hospitalarias</div>
+                <div class="metric-lbl">Soliccitudes Pendientes</div>
             </div>
         </div>
 
@@ -275,7 +275,7 @@ require "layout/header.php";
             </div>
             <div>
                 <div class="metric-val"><?= $cntDespachadas ?></div>
-                <div class="metric-lbl">Transfusiones Atendidas</div>
+                <div class="metric-lbl">Solicitudes Atendidas</div>
             </div>
         </div>
     </div>
@@ -287,7 +287,7 @@ require "layout/header.php";
     <!-- TABLA DE SOLICITUDES -->
     <div class="table-card">
         <?php if (!$solicitudes): ?>
-            <div style="padding:40px;text-align:center;color:#64748b">No hay solicitudes de transfusión registradas actualmente.</div>
+            <div style="padding:40px;text-align:center;color:#64748b">No hay solicitudes atendidas actualmente.</div>
         <?php else: ?>
         <div class="table-responsive">
             <table class="tb-clean">
