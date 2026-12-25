@@ -62,7 +62,7 @@ $navItems = [
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title><?= e($pageTitle) ?> · ATR: Diagnostic Center </title>
+<title><?= e($pageTitle) ?> · ATR </title>
 
 <!-- RUTA DIRECTA AL ARCHIVO EN FRONT/assets/style.css -->
 <link rel="stylesheet" href="../../FRONT/assets/style.css?v=3.0">
@@ -127,7 +127,7 @@ a{text-decoration:none;color:inherit}
 <header class="u-nav">
     <div class="wrap">
         <a href="<?= e($BASE) ?>donantes.php" class="u-brand">
-            <span class="dropi"><i><?= icono('droplet', 26) ?></i></span> ATR: Diagnostic Center
+            <span class="dropi"><i><?= icono('droplet', 26) ?></i></span> ATR
         </a>
 
         <nav class="u-links" id="uLinks">
