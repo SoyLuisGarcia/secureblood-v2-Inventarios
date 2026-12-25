@@ -127,7 +127,7 @@ a{text-decoration:none;color:inherit}
 <header class="u-nav">
     <div class="wrap">
         <a href="<?= e($BASE) ?>donantes.php" class="u-brand">
-            <span class="dropi"><i><?= icono('droplet', 26) ?></i></span> Banco de Sangre
+            <span class="dropi"><i><?= icono('droplet', 26) ?></i></span> ATR: Diagnostic Center
         </a>
 
         <nav class="u-links" id="uLinks">

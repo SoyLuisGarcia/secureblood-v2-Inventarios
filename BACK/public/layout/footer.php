@@ -4,9 +4,9 @@
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
                     <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>
                 </svg>
-                <span>Banco de Sangre · Panel Administrativo</span>
+                <span>ATR: Diagnostic Center · Panel Administrativo</span>
             </div>
-            <div class="admin-foot-copy">&copy; <?= date('Y') ?> SecureBlood · Todos los derechos reservados.</div>
+            <div class="admin-foot-copy">&copy; <?= date('Y') ?> ATR · Todos los derechos reservados.</div>
         </div>
     </footer>
 </main>
