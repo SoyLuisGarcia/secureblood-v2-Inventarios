@@ -382,7 +382,7 @@ header.adm-top button.btn-toggle:hover { background: rgba(255, 255, 255, 0.35); 
                 <h1><?= e($pageTitle) ?></h1>
                 <?php if ($pageSub): ?><p><?= e($pageSub) ?></p><?php endif; ?>
             </div>
-            <div class="crumbs"><b>Banco de Sangre</b> / <?= e($pageTitle) ?></div>
+            <div class="crumbs"><b>ATR: Diagnostic Center </b> / <?= e($pageTitle) ?></div>
         </div>
 
 <script>
