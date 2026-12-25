@@ -47,7 +47,7 @@ try {
 $_pos = strpos($_SERVER['SCRIPT_NAME'], '/public/');
 $BASE = ($_pos !== false) ? substr($_SERVER['SCRIPT_NAME'], 0, $_pos + 8) : '/';
 
-$pageTitle = $pageTitle ?? 'Banco de Sangre';
+$pageTitle = $pageTitle ?? 'ATR: Diagnostic Center';
 $active    = $active    ?? '';
 
 $navItems = [
@@ -62,7 +62,7 @@ $navItems = [
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title><?= e($pageTitle) ?> · Banco de Sangre</title>
+<title><?= e($pageTitle) ?> · ATR: Diagnostic Center </title>
 
 <!-- RUTA DIRECTA AL ARCHIVO EN FRONT/assets/style.css -->
 <link rel="stylesheet" href="../../FRONT/assets/style.css?v=3.0">

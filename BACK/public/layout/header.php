@@ -144,7 +144,7 @@ foreach ($todosMenu as $key => $item) {
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title><?= e($pageTitle) ?> Â· Banco de Sangre</title>
+<title><?= e($pageTitle) ?> Â· ATR: Diagnostic Center </title>
 <link rel="stylesheet" href="../../FRONT/assets/style.css?v=3.0">
 <style>
 :root{
@@ -290,7 +290,7 @@ header.adm-top button.btn-toggle:hover { background: rgba(255, 255, 255, 0.35); 
 <div class="sidebar-overlay" id="sidebarOverlay"></div>
 
 <aside class="adm-sidebar" id="sidebar">
-    <div class="adm-brand"><span class="logo"><?= icono('droplet', 20) ?></span><span class="txt">BANCO DE SANGRE</span></div>
+    <div class="adm-brand"><span class="logo"><?= icono('droplet', 20) ?></span><span class="txt">ATR: Diagnostic Center </span></div>
     <div class="adm-profile">
         <div class="adm-avatar">
             <?php if (!empty($hdrImagen)): ?>
