@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../config/folios_helper.php';
 require_once __DIR__ . "/../middleware/auth.php";
 require_once __DIR__ . "/../config/database.php";
 $db = $conexion;
