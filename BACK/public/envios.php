@@ -159,7 +159,8 @@ require_once __DIR__ . "/layout/header.php";
                     </button>
                   <?php endif; ?>
                   <!-- <a href="envio_pdf.php?id=<?= $eid ?>" target="_blank" class="ev-btn ev-btn-pdf"> -->
-                    <a href="../reportes/reporte_atr.php?id=<?= $eid ?>" target="_blank" class="ev-btn ev-btn-pdf">
+                  <!-- <a href="../reportes/reporte_atr.php?id=<?= $eid ?>" target="_blank" class="ev-btn ev-btn-pdf"> -->
+                    <a href="envio_pdf_atr.php?id=<?= $eid ?>" target="_blank" class="ev-btn ev-btn-pdf">
                     PDF Comprobante
                   </a>
                 </div>

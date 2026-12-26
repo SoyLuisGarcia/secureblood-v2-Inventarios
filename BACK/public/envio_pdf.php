@@ -14,7 +14,7 @@ if ($envioId <= 0) {
     die("Envío no válido.");
 }
 
-$st = $db->prepare("
+$st = $db->prepare("  
     SELECT e.*, u.nombre AS unidad_destino
     FROM envios e
     LEFT JOIN unidades u ON u.id = e.unidad_destino_id
