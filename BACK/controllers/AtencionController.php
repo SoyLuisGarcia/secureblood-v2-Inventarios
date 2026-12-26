@@ -1,5 +1,4 @@
 <?php
-
 require_once __DIR__ . '/../models/Atencion.php';
 
 class AtencionController
@@ -28,23 +27,33 @@ class AtencionController
 
     public function store(array $post, ?int $usuarioId = null): array
     {
-        $folio       = trim(strip_tags($post['folio'] ?? ''));
         $paciente    = trim(strip_tags($post['paciente_nombre'] ?? ''));
-        $tipoEstudio = trim($post['tipo_estudio'] ?? '');
-        $descripcion = trim(strip_tags($post['observaciones'] ?? ''));
+        $tipoEstudio = trim(strip_tags($post['tipo_estudio'] ?? ''));
+        $mlSobrante  = isset($post['ml_sobrante']) && $post['ml_sobrante'] !== '' ? (int)$post['ml_sobrante'] : 0;
+        $obsBase     = trim(strip_tags($post['observaciones'] ?? ''));
         $unidadId    = filter_var($post['unidad_id'] ?? null, FILTER_VALIDATE_INT);
 
-        if ($folio === '') {
-            return ['ok' => false, 'mensaje' => 'El folio o CURP es obligatorio.'];
-        }
         if ($paciente === '') {
             return ['ok' => false, 'mensaje' => 'El nombre del paciente es obligatorio.'];
         }
-        if (!in_array($tipoEstudio, ['estudio_general', 'estudio_mr'], true)) {
-            return ['ok' => false, 'mensaje' => 'Selecciona un tipo de estudio válido.'];
+        if ($tipoEstudio === '') {
+            return ['ok' => false, 'mensaje' => 'El tipo de procedimiento es obligatorio.'];
+        }
+        if ($mlSobrante < 0) {
+            return ['ok' => false, 'mensaje' => 'El sobrante de mL no puede ser negativo.'];
         }
         if (!$unidadId || $unidadId <= 0) {
             return ['ok' => false, 'mensaje' => 'Selecciona una unidad válida.'];
+        }
+
+        // Incluir el sobrante del frasco en las observaciones para trazabilidad
+        $descripcionFinal = $obsBase;
+        if ($mlSobrante > 0) {
+            $tagSobrante = "Sobrante frasco: {$mlSobrante} mL";
+            $descripcionFinal = $obsBase !== '' ? "{$tagSobrante} | {$obsBase}" : $tagSobrante;
+        } else {
+            $tagSobrante = "Sobrante frasco: 0 mL";
+            $descripcionFinal = $obsBase !== '' ? "{$tagSobrante} | {$obsBase}" : $tagSobrante;
         }
 
         $insumoIds  = $post['insumo_id'] ?? [];
@@ -61,7 +70,6 @@ class AtencionController
                 continue;
             }
 
-        
             $key = $insId . '-' . ($lotId ?? 'null');
             if (!isset($insumosAgrupados[$key])) {
                 $insumosAgrupados[$key] = [
@@ -78,11 +86,11 @@ class AtencionController
         }
 
         return $this->model->registrarConConsumos([
-            'folio'           => $folio,
+            'folio'           => null, // Autogenerado en Atencion.php
             'unidad_id'       => $unidadId,
             'paciente_nombre' => $paciente,
             'tipo_estudio'    => $tipoEstudio,
-            'observaciones'   => $descripcion,
+            'observaciones'   => $descripcionFinal,
             'usuario_id'      => $usuarioId,
             'insumos'         => array_values($insumosAgrupados),
         ]);

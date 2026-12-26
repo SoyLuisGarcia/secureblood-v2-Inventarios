@@ -63,7 +63,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if (function_exists('crearNotificacion')) {
                     try {
                         crearNotificacion($db, 'almacen', "Nueva solicitud {$folioSol} con " . count($items) . " insumo(s) pendiente de revisión.");
-                    } catch (Exception $ne) {}
+                    } catch (\Throwable $ne) {}
                 }
 
                 $msgOk = "Solicitud {$folioSol} enviada a Almacén (" . count($items) . " insumo(s)).";
@@ -97,7 +97,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                     ? "Tu solicitud {$folio} fue rechazada por Almacén."
                                     : "Tu solicitud {$folio} está en proceso de envío.");
                             crearNotificacion($db, 'unidad', $txt, (int)$solRow['unidad_solicitante_id']);
-                        } catch (Exception $ne) {}
+                        } catch (\Throwable $ne) {}
                     }
 
                     if ($accion === 'enviar') {
@@ -251,11 +251,9 @@ require_once __DIR__ . "/layout/header.php";
             Pide varios insumos en un solo folio <strong>SOL-XXX-<?= date('Y') ?></strong>.
         <?php endif; ?>
     </div>
-    <?php if (!$esAlmacenOAdmin): ?>
-        <button type="button" class="sol-btn" onclick="document.getElementById('modalSol').classList.add('open')">
-            + Nueva solicitud
-        </button>
-    <?php endif; ?>
+    <button type="button" class="sol-btn" onclick="document.getElementById('modalSol').classList.add('open')">
+        + Nueva solicitud
+    </button>
 </div>
 
 <div class="sol-card">
@@ -328,7 +326,7 @@ require_once __DIR__ . "/layout/header.php";
     <?php endif; ?>
 </div>
 
-<?php if (!$esAlmacenOAdmin): ?>
+
 <div class="sol-modal-bg" id="modalSol">
     <div class="sol-modal">
         <div class="sol-modal-hd">
@@ -397,6 +395,6 @@ function quitarFila(btn) {
     if (cont.children.length > 1) btn.parentElement.remove();
 }
 </script>
-<?php endif; ?>
+
 
 <?php require_once __DIR__ . "/layout/footer.php"; ?>
