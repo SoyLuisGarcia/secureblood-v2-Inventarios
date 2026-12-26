@@ -122,7 +122,7 @@ require_once __DIR__ . "/layout/header.php";
                             <option value="<?= (int)$in['id'] ?>|<?= $in['lote_id'] !== null ? (int)$in['lote_id'] : '' ?>">
                                 <?= e($in['clave'] . ' · ' . $in['nombre']) ?>
                                 <?= $in['numero_lote'] ? ' (Lote: ' . e($in['numero_lote']) . ')' : '' ?>
-                                — Stock: <?= (int)$in['cantidad_disponible'] ?>
+                                — Unidad: <?= (int)$in['cantidad_disponible'] ?> | Catálogo: <?= (int)($in['stock_total'] ?? 0) ?>
                             </option>
                         <?php endforeach; ?>
                     </select>
