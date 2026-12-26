@@ -1,27 +1,111 @@
 <?php
 require_once __DIR__ . "/../middleware/auth.php";
 require_once __DIR__ . "/../config/database.php";
+require_once __DIR__ . "/../config/folios_helper.php";
 $db = $conexion;
 
-$pageTitle = "Kardex";
-$pageSub   = "Historial de entradas, salidas y ajustes";
-$active    = "kardex";
+$buscar = trim($_GET['q'] ?? '');
+$raiz   = $buscar !== '' ? extraerRaizFolio($buscar) : '';
 
+$movs = [];
+$msgErr = '';
+try {
+    $sql = "
+        SELECT m.id, m.tipo, m.cantidad, m.referencia, m.observaciones, m.fecha_movimiento,
+               i.clave, i.nombre AS insumo_nombre,
+               l.numero_lote,
+               u.nombre AS unidad_nombre
+        FROM movimientos_inventario m
+        LEFT JOIN insumos i ON i.id = m.insumo_id
+        LEFT JOIN insumo_lotes l ON l.id = m.lote_id
+        LEFT JOIN unidades u ON u.id = m.unidad_id
+    ";
+    $params = [];
+    if ($raiz !== '') {
+        $sql .= " WHERE m.referencia LIKE ? OR i.clave LIKE ? OR i.nombre LIKE ? OR l.numero_lote LIKE ?";
+        $like = '%' . $raiz . '%';
+        $params = [$like, '%' . $buscar . '%', '%' . $buscar . '%', '%' . $buscar . '%'];
+    }
+    $sql .= " ORDER BY m.id DESC LIMIT 200";
+    $st = $db->prepare($sql);
+    $st->execute($params);
+    $movs = $st->fetchAll(PDO::FETCH_ASSOC);
+} catch (Exception $e) {
+    $msgErr = "No se pudo consultar el Kardex: " . $e->getMessage();
+}
+
+$pageTitle = "Kardex";
+$pageSub   = "Historial de entradas, salidas y trazabilidad por folio";
+$active    = "kardex";
 require_once __DIR__ . "/layout/header.php";
 ?>
 
-<div style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:36px 28px;max-width:720px;margin:20px auto;text-align:center;box-shadow:0 2px 10px rgba(15,23,42,0.03);">
-    <div style="width:54px;height:54px;border-radius:12px;background:#ecfeff;color:#0891b2;display:inline-flex;align-items:center;justify-content:center;margin-bottom:14px;">
-        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+<style>
+.kx-bar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.kx-in{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:8px 12px;min-width:280px;flex:1;max-width:440px}
+.kx-in input{border:none;outline:none;width:100%;font-size:13.5px}
+.kx-btn{background:#0891b2;color:#fff;border:none;border-radius:10px;padding:9px 16px;font-size:13.5px;font-weight:600;cursor:pointer}
+.kx-card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden;box-shadow:0 2px 10px rgba(15,23,42,.03)}
+.kx-tbl{width:100%;border-collapse:collapse;font-size:13.5px}
+.kx-tbl th{text-align:left;padding:12px 14px;background:#f8fafc;color:#475569;font-size:12px;text-transform:uppercase;border-bottom:1px solid #e2e8f0}
+.kx-tbl td{padding:11px 14px;border-bottom:1px solid #f1f5f9;color:#1e293b}
+.kx-badge{display:inline-flex;padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:600}
+.kx-in-b{background:#dcfce7;color:#166534}
+.kx-out-b{background:#e0f2fe;color:#0369a1}
+</style>
+
+<?php if ($msgErr): ?>
+    <div style="background:#fee2e2;color:#991b1b;padding:12px 16px;border-radius:10px;margin-bottom:14px;font-size:13.5px;"><?= e($msgErr) ?></div>
+<?php endif; ?>
+
+<form method="GET" class="kx-bar">
+    <div class="kx-in">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input type="text" name="q" value="<?= e($buscar) ?>" placeholder="Buscar por folio (ej. 012-2026), clave o lote...">
     </div>
-    <h2 style="margin:0 0 8px 0;font-size:20px;color:#0f172a;"><?= e($pageTitle) ?></h2>
-    <p style="margin:0 0 22px 0;color:#64748b;font-size:14px;line-height:1.5;">
-        Aquí irá la consulta y filtros del historial auditable de movimientos de inventario.<br>
-        <strong style="color:#475569;">Archivo listo para desarrollo:</strong> <code>BACK/public/kardex.php</code>
-    </p>
-    <a href="dashboard_admin.php" style="display:inline-flex;align-items:center;gap:6px;padding:9px 18px;border-radius:8px;background:#0891b2;color:#fff;font-size:13.5px;font-weight:600;text-decoration:none;">
-        Volver al Dashboard
-    </a>
+    <button type="submit" class="kx-btn">Filtrar</button>
+    <?php if ($buscar !== ''): ?>
+        <a href="kardex.php" class="kx-btn" style="background:#f1f5f9;color:#334155;text-decoration:none">Limpiar</a>
+    <?php endif; ?>
+</form>
+
+<div class="kx-card">
+    <?php if (empty($movs)): ?>
+        <div style="padding:38px 20px;text-align:center;color:#64748b;font-size:14px">Aún no hay movimientos registrados.</div>
+    <?php else: ?>
+        <div style="overflow-x:auto">
+            <table class="kx-tbl">
+                <thead>
+                    <tr>
+                        <th>Fecha</th>
+                        <th>Folio / Ref</th>
+                        <th>Tipo</th>
+                        <th>Insumo</th>
+                        <th>Lote</th>
+                        <th>Cantidad</th>
+                        <th>Unidad</th>
+                        <th>Observaciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($movs as $m):
+                        $esEntrada = stripos((string)$m['tipo'], 'entrada') !== false;
+                    ?>
+                        <tr>
+                            <td><?= e($m['fecha_movimiento']) ?></td>
+                            <td><strong><?= e($m['referencia'] ?: '—') ?></strong></td>
+                            <td><span class="kx-badge <?= $esEntrada ? 'kx-in-b' : 'kx-out-b' ?>"><?= e(ucfirst($m['tipo'])) ?></span></td>
+                            <td><?= e(trim(($m['clave'] ? $m['clave'] . ' · ' : '') . ($m['insumo_nombre'] ?? ''))) ?></td>
+                            <td><?= e($m['numero_lote'] ?: '—') ?></td>
+                            <td><strong><?= (int)$m['cantidad'] ?></strong></td>
+                            <td><?= e($m['unidad_nombre'] ?: 'Almacén Central') ?></td>
+                            <td><?= e($m['observaciones'] ?: '—') ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    <?php endif; ?>
 </div>
 
 <?php require_once __DIR__ . "/layout/footer.php"; ?>
