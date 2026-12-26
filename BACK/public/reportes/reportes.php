@@ -2,8 +2,7 @@
 ob_start();
 require_once __DIR__ . "/../../middleware/auth.php";
 require_once __DIR__ . "/../../config/database.php";
-$autoload = dirname(__DIR__, 2) . "/vendor/autoload.php";
-$plantilla = dirname(__DIR__) . "/plantilla/FORMATO ATR.pdf";
+
 
 requerirRol(['admin', 'administrador', 'almacen', 'responsable_unidad', 'personal_unidad', 'consulta', 'medico', 'laboratorio']);
 chdir(__DIR__ . '/..');
