@@ -7,7 +7,7 @@ $db = $conexion;
 $controller = new AtencionController($db);
 
 $usuarioId = $_SESSION['user_id'] ?? $_SESSION['usuario_id'] ?? null;
-$unidadId  = isset($_GET['unidad_id']) ? (int)$_GET['unidad_id'] : (int)($_SESSION['unidad_id'] ?? 1);
+$unidadId  = isset($_GET['unidad_id']) ? (int)$_GET['unidad_id'] : (int)($_SESSION['unidad_id'] ?? 2);
 
 $msgOk  = '';
 $msgErr = '';
@@ -58,7 +58,6 @@ require_once __DIR__ . "/layout/header.php";
 .atn-tbl th{text-align:left;padding:12px 14px;background:#f8fafc;color:#475569;font-size:12px;text-transform:uppercase;border-bottom:1px solid #e2e8f0}
 .atn-tbl td{padding:11px 14px;border-bottom:1px solid #f1f5f9;color:#1e293b}
 .atn-badge{display:inline-flex;padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:600;background:#e0f2fe;color:#0369a1}
-.atn-badge-mr{background:#f3e8ff;color:#6b21a8}
 @media (max-width: 640px){.atn-row{grid-template-columns:1fr 90px 40px}}
 </style>
 
@@ -89,25 +88,22 @@ require_once __DIR__ . "/layout/header.php";
 
         <div class="atn-grid">
             <div class="atn-field">
-                <label>Folio / CURP *</label>
-                <input type="text" name="folio" class="atn-in" required placeholder="Ej. 012-2026 o CURP">
+                <label>Nombre del paciente *</label>
+                <input type="text" name="paciente_nombre" class="atn-in" required placeholder="Ej. Muñoz Garcia Gloria Elizabeth">
             </div>
             <div class="atn-field">
-                <label>Paciente *</label>
-                <input type="text" name="paciente_nombre" class="atn-in" required placeholder="Nombre completo">
+                <label>Tipo de procedimiento *</label>
+                <input type="text" name="tipo_estudio" class="atn-in" required placeholder="Ej. TAC ABDOMEN TOTAL S/C">
             </div>
-            <div class="atn-field">
-                <label>Tipo de estudio *</label>
-                <select name="tipo_estudio" class="atn-sel" required>
-                    <option value="estudio_general">Estudio general</option>
-                    <option value="estudio_mr">Estudio MR</option>
-                </select>
+            <div class="atn-field" style="max-width:200px;">
+                <label>¿Sobraron mL del frasco?</label>
+                <input type="number" name="ml_sobrante" class="atn-in" min="0" value="0" placeholder="Ej. 30">
             </div>
         </div>
 
         <div class="atn-field" style="margin-bottom:18px;">
-            <label>Descripción / Observaciones</label>
-            <textarea name="observaciones" class="atn-txt" rows="2" placeholder="Detalles de la atención o estudio..."></textarea>
+            <label>Observaciones</label>
+            <textarea name="observaciones" class="atn-txt" rows="2" placeholder="Ej. ORAL (se utilizan los 30 ml restantes...)"></textarea>
         </div>
 
         <hr style="border:none;border-top:1px solid #e2e8f0;margin:18px 0;">
@@ -142,9 +138,8 @@ require_once __DIR__ . "/layout/header.php";
             </div>
         </div>
 
-        <div style="margin-top:18px;display:flex;gap:10px;flex-wrap:wrap;">
+        <div style="margin-top:18px;">
             <button type="submit" class="atn-btn">Guardar atención y descontar inventario</button>
-            <a href="dashboard_admin.php" class="atn-btn atn-btn-sec">Volver al Dashboard</a>
         </div>
     </form>
 </div>
@@ -158,29 +153,21 @@ require_once __DIR__ . "/layout/header.php";
             <thead>
                 <tr>
                     <th>ID</th>
-                    <th>Fecha</th>
-                    <th>Folio / CURP</th>
-                    <th>Paciente</th>
-                    <th>Tipo de estudio</th>
+                    <th>Fecha estudio</th>
+                    <th>Nombre del paciente</th>
+                    <th>Tipo de procedimiento</th>
                     <th>Unidad</th>
                     <th>Piezas</th>
-                    <th>Descripción</th>
+                    <th>Sobrante / Observaciones</th>
                 </tr>
             </thead>
             <tbody>
-                <?php foreach ($atenciones as $a):
-                    $esMr = ($a['tipo_estudio'] ?? '') === 'estudio_mr';
-                ?>
+                <?php foreach ($atenciones as $a): ?>
                     <tr>
                         <td><strong>ATN-<?= (int)$a['id'] ?></strong></td>
                         <td><?= e($a['fecha_atencion']) ?></td>
-                        <td><strong><?= e($a['folio']) ?></strong></td>
                         <td><?= e($a['paciente_nombre']) ?></td>
-                        <td>
-                            <span class="atn-badge <?= $esMr ? 'atn-badge-mr' : '' ?>">
-                                <?= e($esMr ? 'Estudio MR' : 'Estudio general') ?>
-                            </span>
-                        </td>
+                        <td><span class="atn-badge"><?= e($a['tipo_estudio']) ?></span></td>
                         <td><?= e($a['unidad_nombre'] ?: '—') ?></td>
                         <td><strong><?= (int)$a['total_piezas'] ?></strong></td>
                         <td><?= e($a['observaciones'] ?: '—') ?></td>
