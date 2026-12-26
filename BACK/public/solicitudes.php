@@ -251,11 +251,9 @@ require_once __DIR__ . "/layout/header.php";
             Pide varios insumos en un solo folio <strong>SOL-XXX-<?= date('Y') ?></strong>.
         <?php endif; ?>
     </div>
-    <?php if (!$esAlmacenOAdmin): ?>
-        <button type="button" class="sol-btn" onclick="document.getElementById('modalSol').classList.add('open')">
-            + Nueva solicitud
-        </button>
-    <?php endif; ?>
+    <button type="button" class="sol-btn" onclick="document.getElementById('modalSol').classList.add('open')">
+        + Nueva solicitud
+    </button>
 </div>
 
 <div class="sol-card">
