@@ -1,960 +1,345 @@
 <?php
+/**
+ * reporte_atr.php
+ * Genera el comprobante de envío ATR sobre la plantilla PDF institucional.
+ *
+ * Ubicación esperada:
+ * BACK/
+ * ├── vendor/autoload.php
+ * └── public/
+ *     ├── plantilla/FORMATO ATR.pdf
+ *     └── reportes/reporte_atr.php
+ */
 
-declare(strict_types=1);
+declare(strict_types=1);    
 
-// ============================================================
-// 1. CONFIGURACIÓN Y DEPENDENCIAS
-// ============================================================
+require_once dirname(__DIR__, 2) . "/middleware/auth.php";
+require_once dirname(__DIR__, 2) . "/config/database.php";
+require_once dirname(__DIR__, 2) . "/config/folios_helper.php";
 
-// El archivo está en BACK/public/reportes.
-// middleware, config y vendor están directamente en BACK.
+$autoload = dirname(__DIR__, 2) . "/vendor/autoload.php";
+$plantilla = dirname(__DIR__) . "/plantilla/FORMATO ATR.pdf";
 
-require_once dirname(__DIR__, 2) . '/middleware/auth.php';
-require_once dirname(__DIR__, 2) . '/config/database.php';
-require_once dirname(__DIR__, 2) . '/config/folios_helper.php';
-
-$db = $conexion;
-
-$autoload = dirname(__DIR__, 2) . '/vendor/autoload.php';
-
-if (!file_exists($autoload)) {
-    die('ERROR: No existe vendor/autoload.php');
+if (!is_file($autoload)) {
+    http_response_code(500);
+    exit("No se encontró Composer autoload: " . htmlspecialchars($autoload));
 }
-
 require_once $autoload;
 
-if (!class_exists(\setasign\Fpdi\Fpdi::class)) {
-    die('ERROR: No se pudo cargar la clase FPDI.');
+if (!is_file($plantilla)) {
+    http_response_code(500);
+    exit("No se encontró la plantilla PDF: " . htmlspecialchars($plantilla));
 }
 
-$pdf = new \setasign\Fpdi\Fpdi();
+use setasign\Fpdi\Fpdi;
 
-// ============================================================
-// 2. DATOS DEL COMPROBANTE
-// ============================================================
-
-// IMPORTANTE:
-// Estos datos son de ejemplo.
-// Todavía no están conectados con las tablas de PostgreSQL.
-
-$datos = [
-
-    'folio' => 'ATR-2026-000145',
-
-    'unidad' => 'Unidad de Imagenología – Chiapa de Corzo',
-
-    'fecha_solicitud' => '25/12/2026',
-
-    'responsable_solicita' => 'Dr. Eduardo Mendoza Pérez',
-
-    'fecha_aprobacion' => '26/12/2026',
-
-    'responsable_autoriza' => 'Ing. Luis A. García González',
-
-    'solicitud' => [
-
-        [
-            'insumo' => 'Medio de contraste',
-            'cantidad' => '10',
-            'presentacion' => 'Frasco de 100 ml',
-        ],
-
-        [
-            'insumo' => 'Jeringa',
-            'cantidad' => '200',
-            'presentacion' => '10 ml',
-        ],
-
-        [
-            'insumo' => 'Guante de exploración',
-            'cantidad' => '100',
-            'presentacion' => 'Talla M',
-        ],
-
-        [
-            'insumo' => 'Solución salina',
-            'cantidad' => '20',
-            'presentacion' => 'Frasco de 500 ml',
-        ],
-
-    ],
-
-    'aprobacion' => [
-
-        [
-            'insumo' => 'Medio de contraste',
-            'cantidad' => '8',
-            'presentacion' => 'Frasco de 100 ml',
-        ],
-
-        [
-            'insumo' => 'Jeringa',
-            'cantidad' => '200',
-            'presentacion' => '10 ml',
-        ],
-
-        [
-            'insumo' => 'Guante de exploración',
-            'cantidad' => '50',
-            'presentacion' => 'Talla M',
-        ],
-
-        [
-            'insumo' => 'Solución salina',
-            'cantidad' => '20',
-            'presentacion' => 'Frasco de 500 ml',
-        ],
-
-    ],
-
-    'observaciones' =>
-        'Se autoriza cantidad parcial de guantes de exploración por disponibilidad en almacén.',
-
-];
-
-// ============================================================
-// 3. CONFIGURACIÓN DEL PDF
-// ============================================================
-
-if (empty($datos['folio']) || empty($datos['unidad'])) {
-    throw new InvalidArgumentException(
-        'El folio y el nombre de la unidad son obligatorios.'
-    );
+$db = $conexion ?? null;
+if (!$db instanceof PDO) {
+    http_response_code(500);
+    exit("No se pudo establecer la conexión con la base de datos.");
 }
 
-$pdf = new \setasign\Fpdi\Fpdi();
+$envioId = (int)($_GET["id"] ?? 0);
+if ($envioId <= 0) {
+    http_response_code(400);
+    exit("Envío no válido.");
+}
 
-$pdf->SetAutoPageBreak(false);
-$pdf->SetMargins(10, 10, 10);
-
-$pdf->setSourceFile($plantilla);
-
-$paginaPlantilla = $pdf->importPage(1);
-
-$tamano = $pdf->getTemplateSize($paginaPlantilla);
-
-$W = $tamano['width'];
-$H = $tamano['height'];
-
-// Paleta institucional ATR
-
-$colorTurquesa = [8, 127, 137];
-$colorTurquesaOscuro = [5, 103, 112];
-$colorClaro = [225, 243, 244];
-$colorMuyClaro = [242, 249, 249];
-$colorTexto = [35, 48, 55];
-$colorBorde = [119, 177, 181];
-$colorGris = [95, 109, 114];
-$blanco = [255, 255, 255];
-
-// ============================================================
-// 4. FUNCIONES AUXILIARES
-// ============================================================
-
-function pdfText(string $value): string
+/**
+ * FPDF trabaja con una codificación compatible con Windows-1252.
+ * Esta función evita problemas con acentos y caracteres especiales.
+ */
+function pdfText($value): string
 {
-    $converted = iconv(
-        'UTF-8',
-        'Windows-1252//TRANSLIT',
-        $value
-    );
-
+    $value = (string)($value ?? "");
+    $converted = iconv("UTF-8", "Windows-1252//TRANSLIT", $value);
     return $converted !== false ? $converted : $value;
 }
 
-function setFill(Fpdi $pdf, array $rgb): void
+function pdfCellText(Fpdi $pdf, float $x, float $y, float $w, float $h, string $text, string $align = "L"): void
 {
-    $pdf->SetFillColor(
-        $rgb[0],
-        $rgb[1],
-        $rgb[2]
-    );
+    $pdf->SetXY($x, $y);
+    $pdf->Cell($w, $h, pdfText($text), 0, 0, $align);
 }
 
-function setTextColor(Fpdi $pdf, array $rgb): void
-{
-    $pdf->SetTextColor(
-        $rgb[0],
-        $rgb[1],
-        $rgb[2]
-    );
-}
+try {
+    // Datos generales del envío y unidad receptora.
+    $st = $db->prepare("
+        SELECT e.*, u.nombre AS unidad_destino
+        FROM envios e
+        LEFT JOIN unidades u ON u.id = e.unidad_destino_id
+        WHERE e.id = ?
+        LIMIT 1
+    ");
+    $st->execute([$envioId]);
+    $envio = $st->fetch(PDO::FETCH_ASSOC);
 
-function setDrawColor(Fpdi $pdf, array $rgb): void
-{
-    $pdf->SetDrawColor(
-        $rgb[0],
-        $rgb[1],
-        $rgb[2]
-    );
-}
-
-function fitText(
-    Fpdi $pdf,
-    string $text,
-    float $maxWidth
-): string {
-
-    $text = pdfText($text);
-
-    if ($pdf->GetStringWidth($text) <= $maxWidth) {
-        return $text;
+    if (!$envio) {
+        http_response_code(404);
+        exit("No se encontró el envío solicitado.");
     }
 
-    $suffix = '...';
-
-    while (
-        $text !== '' &&
-        $pdf->GetStringWidth($text . $suffix) > $maxWidth
-    ) {
-        $text = substr($text, 0, -1);
+    // Detalle normalizado del envío.
+    $detalles = [];
+    try {
+        $stD = $db->prepare("
+            SELECT
+                d.*,
+                i.clave,
+                i.nombre AS insumo_nombre,
+                i.unidad_medida,
+                l.numero_lote,
+                l.fecha_caducidad
+            FROM envio_detalles d
+            LEFT JOIN insumos i ON i.id = d.insumo_id
+            LEFT JOIN insumo_lotes l ON l.id = d.lote_id
+            WHERE d.envio_id = ?
+            ORDER BY d.id ASC
+        ");
+        $stD->execute([$envioId]);
+        $detalles = $stD->fetchAll(PDO::FETCH_ASSOC);
+    } catch (Throwable $e) {
+        // Se utiliza el respaldo de movimientos_inventario más abajo.
     }
 
-    return rtrim($text) . $suffix;
-}
-
-// Agregar plantilla como fondo
-
-function addTemplatePage(
-    Fpdi $pdf,
-    int $templateId,
-    float $w,
-    float $h
-): void {
-
-    $pdf->AddPage('P', [$w, $h]);
-
-    $pdf->useTemplate(
-        $templateId,
-        0,
-        0,
-        $w,
-        $h
-    );
-}
-
-// ============================================================
-// 5. ENCABEZADO DEL COMPROBANTE
-// ============================================================
-
-function drawDocumentHeader(
-    Fpdi $pdf,
-    float $w,
-    array $datos,
-    array $turquesa,
-    array $claro,
-    array $texto,
-    array $borde,
-    array $blanco
-): float {
-
-    $m = 11;
-    $usable = $w - ($m * 2);
-
-    // Título
-
-    setTextColor($pdf, $texto);
-
-    $pdf->SetFont('Arial', 'B', 13);
-
-    $pdf->SetXY($m, 34);
-
-    $pdf->Cell(
-        $usable,
-        8,
-        pdfText('COMPROBANTE DE SOLICITUD Y AUTORIZACIÓN DE INSUMOS'),
-        0,
-        1,
-        'C'
-    );
-
-    // Folio destacado
-
-    setFill($pdf, $turquesa);
-    setDrawColor($pdf, $turquesa);
-
-    $pdf->Rect(
-        $m + 42,
-        44,
-        $usable - 84,
-        11,
-        'F'
-    );
-
-    setTextColor($pdf, $blanco);
-
-    $pdf->SetFont('Arial', 'B', 10);
-
-    $pdf->SetXY($m + 44, 46);
-
-    $pdf->Cell(
-        25,
-        7,
-        'FOLIO:',
-        0,
-        0,
-        'C'
-    );
-
-    setFill($pdf, $claro);
-
-    $pdf->Rect(
-        $m + 70,
-        44,
-        $usable - 112,
-        11,
-        'F'
-    );
-
-    setTextColor($pdf, $texto);
-
-    $pdf->SetFont('Arial', 'B', 11);
-
-    $pdf->SetXY($m + 71, 46);
-
-    $pdf->Cell(
-        $usable - 114,
-        7,
-        fitText(
-            $pdf,
-            (string)$datos['folio'],
-            $usable - 118
-        ),
-        0,
-        0,
-        'C'
-    );
-
-    // Unidad solicitante
-
-    setFill($pdf, $claro);
-    setDrawColor($pdf, $borde);
-
-    $pdf->Rect(
-        $m,
-        59,
-        $usable,
-        12,
-        'DF'
-    );
-
-    setTextColor($pdf, $turquesa);
-
-    $pdf->SetFont('Arial', 'B', 8);
-
-    $pdf->SetXY($m + 3, 60);
-
-    $pdf->Cell(
-        36,
-        4,
-        pdfText('UNIDAD SOLICITANTE'),
-        0,
-        0,
-        'L'
-    );
-
-    setTextColor($pdf, $texto);
-
-    $pdf->SetFont('Arial', 'B', 10);
-
-    $pdf->SetXY($m + 40, 60);
-
-    $pdf->Cell(
-        $usable - 44,
-        8,
-        fitText(
-            $pdf,
-            (string)$datos['unidad'],
-            $usable - 50
-        ),
-        0,
-        0,
-        'L'
-    );
-
-    return 76.0;
-}
-
-// ============================================================
-// 6. DIBUJAR SECCIONES Y TABLAS
-// ============================================================
-
-function drawSection(
-    Fpdi $pdf,
-    float $x,
-    float $y,
-    float $w,
-    string $title,
-    string $dateLabel,
-    string $date,
-    string $responsibleLabel,
-    string $responsible,
-    array $rows,
-    string $quantityHeader,
-    array $colors
-): float {
-
-    $hTitle = 9;
-    $hMeta = 12;
-    $hHeader = 8;
-    $hRow = 7.5;
-
-    // Barra de sección
-
-    setFill($pdf, $colors['turquesa']);
-
-    $pdf->Rect(
-        $x,
-        $y,
-        $w,
-        $hTitle,
-        'F'
-    );
-
-    setTextColor($pdf, $colors['blanco']);
-
-    $pdf->SetFont('Arial', 'B', 10);
-
-    $pdf->SetXY($x + 3, $y + 1);
-
-    $pdf->Cell(
-        $w - 6,
-        7,
-        pdfText($title),
-        0,
-        0,
-        'L'
-    );
-
-    // Fecha y responsable
-
-    $metaY = $y + $hTitle;
-
-    setFill($pdf, $colors['muyClaro']);
-    setDrawColor($pdf, $colors['borde']);
-
-    $pdf->Rect(
-        $x,
-        $metaY,
-        $w,
-        $hMeta,
-        'DF'
-    );
-
-    $half = $w / 2;
-
-    $pdf->Line(
-        $x + $half,
-        $metaY + 1.5,
-        $x + $half,
-        $metaY + $hMeta - 1.5
-    );
-
-    setTextColor($pdf, $colors['texto']);
-
-    $pdf->SetFont('Arial', 'B', 7.5);
-
-    $pdf->SetXY(
-        $x + 3,
-        $metaY + 1.2
-    );
-
-    $pdf->Cell(
-        $half - 6,
-        4,
-        pdfText($dateLabel . ': ' . $date),
-        0,
-        0,
-        'L'
-    );
-
-    $pdf->SetXY(
-        $x + $half + 3,
-        $metaY + 1.2
-    );
-
-    $pdf->Cell(
-        $half - 6,
-        4,
-        pdfText($responsibleLabel . ':'),
-        0,
-        0,
-        'L'
-    );
-
-    $pdf->SetFont('Arial', '', 7.5);
-
-    $pdf->SetXY(
-        $x + $half + 3,
-        $metaY + 5.2
-    );
-
-    $pdf->Cell(
-        $half - 6,
-        5,
-        fitText(
-            $pdf,
-            $responsible,
-            $half - 10
-        ),
-        0,
-        0,
-        'L'
-    );
-
-    // Tabla
-
-    $tableY = $metaY + $hMeta;
-
-    $cols = [
-        10,
-        $w * 0.39,
-        $w * 0.19,
-        $w - 10 - ($w * 0.39) - ($w * 0.19)
-    ];
-
-    $headers = [
-        'No.',
-        'Insumo solicitado',
-        $quantityHeader,
-        'Presentación / observación'
-    ];
-
-    setFill($pdf, $colors['claro']);
-    setDrawColor($pdf, $colors['borde']);
-    setTextColor($pdf, $colors['texto']);
-
-    $pdf->SetFont('Arial', 'B', 7.2);
-
-    $cx = $x;
-
-    foreach ($headers as $i => $header) {
-
-        $pdf->Rect(
-            $cx,
-            $tableY,
-            $cols[$i],
-            $hHeader,
-            'DF'
-        );
-
-        $pdf->SetXY(
-            $cx + 0.7,
-            $tableY + 1
-        );
-
-        $pdf->Cell(
-            $cols[$i] - 1.4,
-            6,
-            pdfText($header),
-            0,
-            0,
-            'C'
-        );
-
-        $cx += $cols[$i];
+    // Respaldo cuando el envío no tiene registros en envio_detalles.
+    if (empty($detalles)) {
+        try {
+            $stM = $db->prepare("
+                SELECT
+                    m.*,
+                    i.clave,
+                    i.nombre AS insumo_nombre,
+                    i.unidad_medida,
+                    l.numero_lote,
+                    l.fecha_caducidad
+                FROM movimientos_inventario m
+                LEFT JOIN insumos i ON i.id = m.insumo_id
+                LEFT JOIN insumo_lotes l ON l.id = m.lote_id
+                WHERE m.observaciones LIKE ?
+                ORDER BY m.id ASC
+            ");
+            $stM->execute(["%" . (string)($envio["folio"] ?? "") . "%"]);
+            $detalles = $stM->fetchAll(PDO::FETCH_ASSOC);
+        } catch (Throwable $e) {
+            $detalles = [];
+        }
     }
 
-    // Filas de insumos
+    $folio = (string)($envio["folio"] ?? ("ENV-" . $envioId));
+    $unidad = (string)($envio["unidad_destino"] ?? "Unidad Hospitalaria");
+    $estadoOriginal = (string)($envio["estado"] ?? "En tránsito");
+    $estado = ucfirst(str_replace("_", " ", $estadoOriginal));
+    $fecha = (string)($envio["fecha_envio"] ?? date("Y-m-d H:i:s"));
 
-    $rowY = $tableY + $hHeader;
+    $raiz = function_exists("extraerRaizFolio")
+        ? (string)extraerRaizFolio($folio)
+        : $folio;
 
-    $pdf->SetFont('Arial', '', 7.5);
+    // Crear PDF e importar la primera página de la plantilla.
+    $pdf = new Fpdi();
+    $pdf->SetAutoPageBreak(false);
+    $pdf->SetMargins(12, 12, 12);
+    $pageCount = $pdf->setSourceFile($plantilla);
 
-    foreach ($rows as $index => $row) {
+    if ($pageCount < 1) {
+        throw new RuntimeException("La plantilla PDF no contiene páginas.");
+    }
 
-        $values = [
+    $templateId = $pdf->importPage(1);
+    $size = $pdf->getTemplateSize($templateId);
+    $pageW = (float)$size["width"];
+    $pageH = (float)$size["height"];
+    $orientation = $pageW > $pageH ? "L" : "P";
 
-            (string)($index + 1),
+    // Área de contenido: se mantiene libre el membrete y el pie de página.
+    $left = 14.0;
+    $right = $pageW - 14.0;
+    $contentW = $right - $left;
 
-            (string)($row['insumo'] ?? ''),
+    // Colores de la identidad ATR (turquesa y azul oscuro).
+    $teal = [8, 145, 178];
+    $dark = [15, 23, 42];
+    $muted = [71, 85, 105];
+    $light = [240, 249, 251];
+    $line = [203, 213, 225];
 
-            (string)($row['cantidad'] ?? ''),
+    // Alturas calculadas para permitir varias páginas de detalle.
+    $tableTop = 108.0;
+    $rowH = 8.0;
+    $headerH = 9.0;
+    $footerReserve = 48.0;
+    $availableRows = (int)floor(($pageH - $footerReserve - ($tableTop + $headerH)) / $rowH);
+    $rowsPerPage = max(5, min(18, $availableRows));
+    $chunks = array_chunk($detalles, $rowsPerPage);
+    if (empty($chunks)) {
+        $chunks = [[]];
+    }
 
-            (string)($row['presentacion'] ?? ''),
+    foreach ($chunks as $pageIndex => $pageRows) {
+        $pdf->AddPage($orientation, [$pageW, $pageH]);
+        $pdf->useTemplate($templateId, 0, 0, $pageW, $pageH);
 
+        // Encabezado del comprobante.
+        $pdf->SetFont("Arial", "B", 13);
+        $pdf->SetTextColor(...$dark);
+        pdfCellText($pdf, $left, 54, $contentW * 0.62, 8, "VALE DE ENVÍO Y COMPROBACIÓN DE INSUMOS");
+
+        $pdf->SetFont("Arial", "B", 10);
+        $pdf->SetFillColor(...$teal);
+        $pdf->SetTextColor(255, 255, 255);
+        $pdf->SetXY($right - 61, 53);
+        $pdf->Cell(61, 10, pdfText("FOLIO: " . $folio), 0, 0, "C", true);
+
+        // Datos generales.
+        $metaY = 68.0;
+        $metaH = 25.0;
+        $pdf->SetFillColor(...$light);
+        $pdf->SetDrawColor(...$line);
+        $pdf->Rect($left, $metaY, $contentW, $metaH, "DF");
+
+        $col1 = $contentW * 0.43;
+        $col2 = $contentW * 0.29;
+        $col3 = $contentW - $col1 - $col2;
+
+        $pdf->SetFont("Arial", "", 8);
+        $pdf->SetTextColor(...$muted);
+        pdfCellText($pdf, $left + 4, $metaY + 3, $col1 - 5, 4, "UNIDAD DESTINO");
+        pdfCellText($pdf, $left + $col1 + 2, $metaY + 3, $col2 - 3, 4, "FECHA DE DESPACHO");
+        pdfCellText($pdf, $left + $col1 + $col2 + 2, $metaY + 3, $col3 - 5, 4, "ESTADO");
+
+        $pdf->SetFont("Arial", "B", 9);
+        $pdf->SetTextColor(...$dark);
+        pdfCellText($pdf, $left + 4, $metaY + 10, $col1 - 5, 6, $unidad);
+        pdfCellText($pdf, $left + $col1 + 2, $metaY + 10, $col2 - 3, 6, $fecha);
+        pdfCellText($pdf, $left + $col1 + $col2 + 2, $metaY + 10, $col3 - 5, 6, $estado);
+
+        $pdf->SetFont("Arial", "", 8);
+        $pdf->SetTextColor(...$muted);
+        pdfCellText($pdf, $left + 4, $metaY + 18, $contentW - 8, 4, "Folio raíz: " . $raiz);
+
+        // Título de detalle.
+        $pdf->SetFont("Arial", "B", 10);
+        $pdf->SetTextColor(...$dark);
+        pdfCellText($pdf, $left, 98, $contentW, 6, "DETALLE DE INSUMOS ENVIADOS");
+
+        // Tabla.
+        $colWidths = [
+            $contentW * 0.13, // clave
+            $contentW * 0.34, // insumo
+            $contentW * 0.17, // lote
+            $contentW * 0.17, // caducidad
+            $contentW * 0.19  // cantidad
         ];
-
-        $cx = $x;
-
-        foreach ($values as $i => $value) {
-
-            setFill($pdf, $colors['blanco']);
-            setDrawColor($pdf, $colors['borde']);
-
-            $pdf->Rect(
-                $cx,
-                $rowY,
-                $cols[$i],
-                $hRow,
-                'DF'
-            );
-
-            setTextColor($pdf, $colors['texto']);
-
-            $pdf->SetXY(
-                $cx + 1.2,
-                $rowY + 1.2
-            );
-
-            $pdf->Cell(
-                $cols[$i] - 2.4,
-                5,
-                fitText(
-                    $pdf,
-                    $value,
-                    $cols[$i] - 3.5
-                ),
-                0,
-                0,
-                ($i === 1 || $i === 3) ? 'L' : 'C'
-            );
-
-            $cx += $cols[$i];
+        $headers = ["CLAVE", "INSUMO", "LOTE", "CADUCIDAD", "CANTIDAD"];
+        $x = $left;
+        $pdf->SetFillColor(...$teal);
+        $pdf->SetTextColor(255, 255, 255);
+        $pdf->SetFont("Arial", "B", 7.5);
+        foreach ($headers as $i => $header) {
+            $pdf->SetXY($x, $tableTop);
+            $pdf->Cell($colWidths[$i], $headerH, pdfText($header), 0, 0, "C", true);
+            $x += $colWidths[$i];
         }
 
-        $rowY += $hRow;
+        $y = $tableTop + $headerH;
+        $pdf->SetFont("Arial", "", 7.5);
+        $pdf->SetTextColor(...$dark);
+        $pdf->SetDrawColor(...$line);
+
+        if (empty($pageRows)) {
+            $pdf->SetXY($left, $y);
+            $pdf->Cell($contentW, 12, pdfText("Sin detalle desglosado para este envío."), 1, 0, "C");
+            $y += 12;
+        } else {
+            foreach ($pageRows as $rowIndex => $d) {
+                $clave = (string)($d["clave"] ?? "—");
+                $nombre = (string)($d["insumo_nombre"] ?? "Insumo");
+                $lote = (string)($d["numero_lote"] ?? "—");
+                $caducidad = (string)($d["fecha_caducidad"] ?? "—");
+                $cantidad = $d["cantidad_enviada"] ?? $d["cantidad"] ?? 0;
+                $unidadMedida = (string)($d["unidad_medida"] ?? "");
+                $cantidadTexto = rtrim(rtrim(number_format((float)$cantidad, 2, ".", ","), "0"), ".");
+                if ($cantidadTexto === "") {
+                    $cantidadTexto = "0";
+                }
+                if ($unidadMedida !== "") {
+                    $cantidadTexto .= " " . $unidadMedida;
+                }
+
+                $values = [$clave, $nombre, $lote, $caducidad, $cantidadTexto];
+                $x = $left;
+                $fill = ($rowIndex % 2 === 0);
+                if ($fill) {
+                    $pdf->SetFillColor(248, 250, 252);
+                }
+                foreach ($values as $i => $value) {
+                    $pdf->SetXY($x, $y);
+                    $pdf->Cell(
+                        $colWidths[$i],
+                        $rowH,
+                        pdfText(function_exists("mb_strimwidth") ? mb_strimwidth($value, 0, $i === 1 ? 38 : 20, "...", "UTF-8") : substr($value, 0, $i === 1 ? 38 : 20)),
+                        1,
+                        0,
+                        $i === 4 ? "C" : "L",
+                        $fill
+                    );
+                    $x += $colWidths[$i];
+                }
+                $y += $rowH;
+            }
+        }
+
+        // Pie informativo y firmas en la última página.
+        if ($pageIndex === count($chunks) - 1) {
+            $obsY = min($y + 7, $pageH - 55);
+            $pdf->SetFont("Arial", "B", 8);
+            $pdf->SetTextColor(...$dark);
+            pdfCellText($pdf, $left, $obsY, $contentW, 5, "OBSERVACIONES");
+
+            $pdf->SetDrawColor(...$line);
+            $pdf->Rect($left, $obsY + 6, $contentW, 13);
+            $observaciones = (string)($envio["observaciones"] ?? "");
+            $pdf->SetFont("Arial", "", 8);
+            $pdf->SetTextColor(...$muted);
+            $pdf->SetXY($left + 3, $obsY + 8);
+            $pdf->MultiCell($contentW - 6, 4, pdfText($observaciones !== "" ? $observaciones : "Sin observaciones."), 0, "L");
+
+            $signY = min($obsY + 30, $pageH - 27);
+            $gap = 18.0;
+            $signW = ($contentW - $gap) / 2;
+            $pdf->SetDrawColor(...$dark);
+            $pdf->Line($left + 2, $signY, $left + $signW - 2, $signY);
+            $pdf->Line($left + $signW + $gap + 2, $signY, $right - 2, $signY);
+
+            $pdf->SetFont("Arial", "B", 8);
+            $pdf->SetTextColor(...$dark);
+            pdfCellText($pdf, $left, $signY + 2, $signW, 5, "ENTREGA · ALMACÉN CENTRAL", "C");
+            pdfCellText($pdf, $left + $signW + $gap, $signY + 2, $signW, 5, "RECIBE · " . $unidad, "C");
+
+            $pdf->SetFont("Arial", "", 7);
+            $pdf->SetTextColor(...$muted);
+            pdfCellText($pdf, $left, $signY + 7, $signW, 4, "Nombre y firma", "C");
+            pdfCellText($pdf, $left + $signW + $gap, $signY + 7, $signW, 4, "Nombre, firma y sello", "C");
+
+            $pdf->SetFont("Arial", "I", 7);
+            pdfCellText($pdf, $left, $pageH - 13, $contentW, 4, "Comprobante digital generado por el sistema ATR.", "C");
+        } else {
+            $pdf->SetFont("Arial", "I", 7);
+            $pdf->SetTextColor(...$muted);
+            pdfCellText($pdf, $left, $pageH - 13, $contentW, 4, "Continuación del detalle · Folio " . $folio, "C");
+        }
     }
 
-    return $rowY;
+    $safeFolio = preg_replace("/[^A-Za-z0-9_-]/", "_", $folio);
+    $nombreArchivo = "Comprobante_ATR_" . $safeFolio . ".pdf";
+    $modoSalida = (($_GET["download"] ?? "") === "1") ? "D" : "I";
+    $pdf->Output($modoSalida, $nombreArchivo);
+    exit;
+
+} catch (Throwable $e) {
+    http_response_code(500);
+    // Registrar el error en el log del servidor; no mostrar detalles internos al usuario.
+    error_log("Error al generar reporte ATR (envio_id={$envioId}): " . $e->getMessage());
+    exit("Ocurrió un error al generar el comprobante. Verifica el registro de errores del servidor.");
 }
-
-// ============================================================
-// 7. CONFIGURACIÓN DE PAGINACIÓN
-// ============================================================
-
-$filasPorPagina = 4;
-
-$solicitudes = array_values($datos['solicitud']);
-
-$aprobaciones = array_values($datos['aprobacion']);
-
-$totalFilas = max(
-    count($solicitudes),
-    count($aprobaciones),
-    1
-);
-
-$totalPaginas = (int)ceil(
-    $totalFilas / $filasPorPagina
-);
-
-$colors = [
-
-    'turquesa' => $colorTurquesa,
-
-    'claro' => $colorClaro,
-
-    'muyClaro' => $colorMuyClaro,
-
-    'texto' => $colorTexto,
-
-    'borde' => $colorBorde,
-
-    'blanco' => $blanco,
-
-];
-
-// ============================================================
-// 8. GENERAR PÁGINAS DEL COMPROBANTE
-// ============================================================
-
-for (
-    $pagina = 0;
-    $pagina < $totalPaginas;
-    $pagina++
-) {
-
-    addTemplatePage(
-        $pdf,
-        $paginaPlantilla,
-        $W,
-        $H
-    );
-
-    $inicio = $pagina * $filasPorPagina;
-
-    $solicitudPagina = array_slice(
-        $solicitudes,
-        $inicio,
-        $filasPorPagina
-    );
-
-    $aprobacionPagina = array_slice(
-        $aprobaciones,
-        $inicio,
-        $filasPorPagina
-    );
-
-    $y = drawDocumentHeader(
-        $pdf,
-        $W,
-        $datos,
-        $colorTurquesa,
-        $colorClaro,
-        $colorTexto,
-        $colorBorde,
-        $blanco
-    );
-
-    // Número de página
-
-    if ($totalPaginas > 1) {
-
-        setTextColor($pdf, $colorGris);
-
-        $pdf->SetFont('Arial', 'I', 7);
-
-        $pdf->SetXY($W - 48, 72);
-
-        $pdf->Cell(
-            36,
-            3,
-            pdfText(
-                'Página ' . ($pagina + 1) . ' de ' . $totalPaginas
-            ),
-            0,
-            0,
-            'R'
-        );
-    }
-
-    $x = 11;
-
-    $ancho = $W - 22;
-
-    // Solicitud de insumos
-
-    $finSolicitud = drawSection(
-        $pdf,
-        $x,
-        $y,
-        $ancho,
-        'SOLICITUD DE INSUMOS - UNIDAD',
-        'Fecha de solicitud',
-        (string)$datos['fecha_solicitud'],
-        'Unidad / responsable que solicita',
-        (string)$datos['responsable_solicita'],
-        $solicitudPagina,
-        'Cantidad solicitada',
-        $colors
-    );
-
-    // Autorización de almacén
-
-    $yAprobacion = $finSolicitud + 5;
-
-    $finAprobacion = drawSection(
-        $pdf,
-        $x,
-        $yAprobacion,
-        $ancho,
-        'AUTORIZACIÓN DE INSUMOS - ALMACÉN',
-        'Fecha de aprobación',
-        (string)$datos['fecha_aprobacion'],
-        'Responsable que autoriza',
-        (string)$datos['responsable_autoriza'],
-        $aprobacionPagina,
-        'Cantidad autorizada',
-        $colors
-    );
-
-    // ========================================================
-    // 9. OBSERVACIONES Y FIRMAS
-    // ========================================================
-
-    if ($pagina === $totalPaginas - 1) {
-
-        $yFinal = $finAprobacion + 5;
-
-        // Observaciones
-
-        setFill($pdf, $colorMuyClaro);
-        setDrawColor($pdf, $colorBorde);
-
-        $pdf->Rect(
-            $x,
-            $yFinal,
-            $ancho,
-            13,
-            'DF'
-        );
-
-        setTextColor($pdf, $colorTurquesaOscuro);
-
-        $pdf->SetFont('Arial', 'B', 8);
-
-        $pdf->SetXY(
-            $x + 3,
-            $yFinal + 2
-        );
-
-        $pdf->Cell(
-            28,
-            5,
-            pdfText('OBSERVACIONES:'),
-            0,
-            0,
-            'L'
-        );
-
-        setTextColor($pdf, $colorTexto);
-
-        $pdf->SetFont('Arial', '', 7.5);
-
-        $pdf->SetXY(
-            $x + 32,
-            $yFinal + 2
-        );
-
-        $pdf->Cell(
-            $ancho - 36,
-            5,
-            fitText(
-                $pdf,
-                (string)($datos['observaciones'] ?? 'Sin observaciones.'),
-                $ancho - 39
-            ),
-            0,
-            0,
-            'L'
-        );
-
-        // Aviso de comprobante digital
-
-        $yDigital = $yFinal + 16;
-
-        setFill($pdf, $colorClaro);
-        setDrawColor($pdf, $colorBorde);
-
-        $pdf->Rect(
-            $x,
-            $yDigital,
-            $ancho,
-            9,
-            'DF'
-        );
-
-        setTextColor($pdf, $colorTurquesaOscuro);
-
-        $pdf->SetFont('Arial', 'B', 8);
-
-        $pdf->SetXY(
-            $x + 2,
-            $yDigital + 1.5
-        );
-
-        $pdf->Cell(
-            $ancho - 4,
-            6,
-            pdfText(
-                'COMPROBANTE DIGITAL - Generado por el sistema ATR. No requiere firma autógrafa para su emisión.'
-            ),
-            0,
-            0,
-            'C'
-        );
-
-        // Área opcional de firmas
-
-        $yFirma = $yDigital + 12;
-
-        setDrawColor($pdf, $colorBorde);
-
-        $pdf->Rect(
-            $x,
-            $yFirma,
-            $ancho,
-            17
-        );
-
-        setTextColor($pdf, $colorGris);
-
-        $pdf->SetFont('Arial', 'I', 7);
-
-        $pdf->SetXY(
-            $x + 2,
-            $yFirma + 1
-        );
-
-        $pdf->Cell(
-            $ancho - 4,
-            4,
-            pdfText(
-                'Espacio opcional para firma autógrafa, únicamente cuando sea requerido.'
-            ),
-            0,
-            0,
-            'C'
-        );
-
-        // Líneas de firma
-
-        $pdf->Line(
-            $x + 20,
-            $yFirma + 13,
-            $x + 82,
-            $yFirma + 13
-        );
-
-        $pdf->Line(
-            $x + $ancho - 82,
-            $yFirma + 13,
-            $x + $ancho - 20,
-            $yFirma + 13
-        );
-
-        setTextColor($pdf, $colorGris);
-
-        $pdf->SetFont('Arial', '', 6.5);
-
-        $pdf->SetXY(
-            $x + 20,
-            $yFirma + 13.2
-        );
-
-        $pdf->Cell(
-            62,
-            3,
-            pdfText('Unidad solicitante'),
-            0,
-            0,
-            'C'
-        );
-
-        $pdf->SetXY(
-            $x + $ancho - 82,
-            $yFirma + 13.2
-        );
-
-        $pdf->Cell(
-            62,
-            3,
-            pdfText('Almacén'),
-            0,
-            0,
-            'C'
-        );
-
-    }
-
-}
-
-// ============================================================
-// 10. SALIDA DEL PDF
-// ============================================================
-
-$nombreArchivo = 'Comprobante_' .
-    preg_replace(
-        '/[^A-Za-z0-9_-]/',
-        '_',
-        $datos['folio']
-    ) .
-    '.pdf';
-
-// I = mostrar en navegador
-// D = forzar descarga
-
-$pdf->Output('I', $nombreArchivo);
-
-exit;
