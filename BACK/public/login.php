@@ -18,9 +18,9 @@ if (!empty($_SESSION['user'])) {
     $rol = strtolower(trim($_SESSION['user']['rol'] ?? ($_SESSION['user']['permiso'] ?? 'usuario')));
     if (in_array($rol, ['admin', 'medico', 'laboratorio', 'recepcion', 'gestor'], true)) {
         if ($rol === 'laboratorio') {
-            $destino = 'laboratorio.php';
+            $destino = 'dashboard_admin.php';
         } elseif ($rol === 'recepcion') {
-            $destino = 'citas_admin.php';
+            $destino = 'dashboard_admin.php';
             
         }elseif ($rol === 'gestor') {
             $destino = 'gestion_usuarios.php';

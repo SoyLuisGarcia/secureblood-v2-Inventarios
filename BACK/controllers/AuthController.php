@@ -161,9 +161,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
                     if (in_array($rolBD, ['admin', 'administrador', 'almacen', 'gestor', 'responsable_unidad', 'personal_unidad', 'consulta', 'medico', 'doctor', 'laboratorio', 'recepcion'], true)) {
                         if ($rolBD === 'laboratorio') {
-                            header("Location: $baseURL/laboratorio.php");
+                            header("Location: $baseURL/dashboard_admin.php");
                         } elseif ($rolBD === 'recepcion') {
-                            header("Location: $baseURL/citas_admin.php");
+                            header("Location: $baseURL/dashboard_admin.php");
                         } else {
                             header("Location: $baseURL/dashboard_admin.php");
                         }
@@ -181,9 +181,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
                 if (in_array($rolBD, ['admin', 'administrador', 'almacen', 'gestor', 'responsable_unidad', 'personal_unidad', 'consulta', 'medico', 'doctor', 'laboratorio', 'recepcion'], true)) {
                     if ($rolBD === 'laboratorio') {
-                        header("Location: $baseURL/laboratorio.php");
+                        header("Location: $baseURL/dashboard_admin.php");
                     } elseif ($rolBD === 'recepcion') {
-                        header("Location: $baseURL/citas_admin.php");
+                        header("Location: $baseURL/dashboard_admin.php");
                     } else {
                         header("Location: $baseURL/dashboard_admin.php");
                     }
@@ -349,9 +349,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             $rolBD = $user['rol'];
             if (in_array($rolBD, ['admin', 'administrador', 'almacen', 'gestor', 'responsable_unidad', 'personal_unidad', 'consulta', 'medico', 'doctor', 'laboratorio', 'recepcion'], true)) {
                 if ($rolBD === 'laboratorio') {
-                    header("Location: $baseURL/laboratorio.php");
+                    header("Location: $baseURL/dashboard_admin.php");
                 } elseif ($rolBD === 'recepcion') {
-                    header("Location: $baseURL/citas_admin.php");
+                    header("Location: $baseURL/dashboard_admin.php");
                 } else {
                     header("Location: $baseURL/dashboard_admin.php");
                 }
