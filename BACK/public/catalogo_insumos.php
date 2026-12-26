@@ -136,7 +136,7 @@ require_once __DIR__ . "/layout/header.php";
 .cat-badge.low{background:#fef3c7;color:#92400e}
 .cat-badge.cat{background:#ecfeff;color:#0e7490}
 .cat-actions{display:flex;gap:6px;align-items:center}
-.cat-ic-btn{width:32px;height:32px;border-radius:8px;border:1px solid #e2e8f0;background:#fff;color:#475569;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:.15s}
+.cat-ic-btn{width:34px!important;height:34px!important;padding:0!important;margin:0!important;border-radius:8px;border:1px solid #cbd5e1!important;background:#fff!important;color:#334155!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;cursor:pointer;transition:.15s}.cat-ic-btn svg{width:16px!important;height:16px!important;stroke:currentColor!important;display:block!important;flex-shrink:0!important}
 .cat-ic-btn:hover{background:#ecfeff;color:#0e7490;border-color:#a5f3fc}
 .cat-ic-btn.warn:hover{background:#fef2f2;color:#b91c1c;border-color:#fecaca}
 .cat-alert{padding:12px 16px;border-radius:10px;margin-bottom:16px;font-size:13.5px;display:flex;align-items:center;gap:10px}
