@@ -1,8 +1,7 @@
 <?php
 require_once "../middleware/auth.php";
 require_once "../config/database.php";
-// Eliminado: citas_estados.php movido a _archivo_viejo
-citas_actualizar_estados($conexion);
+
 
 // Autocorrección de tablas según el esquema real de la Base de Datos
 try {
