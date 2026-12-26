@@ -11,7 +11,7 @@ $movs = [];
 $msgErr = '';
 try {
     $sql = "
-        SELECT m.id, m.tipo, m.cantidad, m.observaciones, m.fecha_movimiento,
+        SELECT m.*,
                i.clave, i.nombre AS insumo_nombre,
                l.numero_lote,
                u.nombre AS unidad_nombre
@@ -92,7 +92,7 @@ require_once __DIR__ . "/layout/header.php";
                         $esEntrada = stripos((string)$m['tipo'], 'entrada') !== false;
                     ?>
                         <tr>
-                            <td><?= e($m['fecha_movimiento']) ?></td>
+                            <td><?= e($m['fecha_movimiento'] ?? $m['fecha'] ?? $m['created_at'] ?? $m['fecha_registro'] ?? '—') ?></td>
                             <td><strong><?= e($m['referencia'] ?: '—') ?></strong></td>
                             <td><span class="kx-badge <?= $esEntrada ? 'kx-in-b' : 'kx-out-b' ?>"><?= e(ucfirst($m['tipo'])) ?></span></td>
                             <td><?= e(trim(($m['clave'] ? $m['clave'] . ' · ' : '') . ($m['insumo_nombre'] ?? ''))) ?></td>

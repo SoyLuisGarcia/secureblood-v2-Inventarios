@@ -71,7 +71,7 @@ $cntTotal      = 0;
 
 try {
     $sql = "
-        SELECT s.id, s.folio, s.estado, s.observaciones, s.fecha_solicitud,
+        SELECT s.*,
                u.nombre AS unidad_nombre
         FROM solicitudes s
         LEFT JOIN unidades u ON u.id = s.unidad_id
@@ -191,7 +191,7 @@ require_once __DIR__ . "/layout/header.php";
                         <tr>
                             <td><strong><?= e($s['folio']) ?></strong></td>
                             <td><?= e($s['unidad_nombre'] ?: 'Unidad') ?></td>
-                            <td><?= e($s['fecha_solicitud'] ?? '') ?></td>
+                            <td><?= e($s['fecha_solicitud'] ?? $s['fecha'] ?? $s['created_at'] ?? $s['fecha_registro'] ?? '—') ?></td>
                             <td><span class="sol-badge <?= $esPend ? 'sol-pend' : 'sol-ok' ?>"><?= e(ucfirst($s['estado'])) ?></span></td>
                             <td><?= e($s['observaciones'] ?: '—') ?></td>
                             <td>
