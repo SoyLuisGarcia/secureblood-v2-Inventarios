@@ -70,6 +70,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $puedeOperarAlmacen) {
                ->execute([$idCentral, $insumoId, $loteId, 'entrada', $cantidad, 'entrada_manual', $obs ?: 'Entrada a Almacén Central', $userId]);
 
             $db->commit();
+            if (isset($folioEnvio) && function_exists('notificarEnvioConfirmado')) { try { notificarEnvioConfirmado($db, $folioEnvio, $unidadDestinoId ?? null); } catch (Exception $ne) {} }
             $msg = "Entrada registrada correctamente en Almacén Central (Lote: {$numLote}).";
         } elseif ($accion === 'envio') {
             $destinoId = (int)($_POST['unidad_destino_id'] ?? 0);
@@ -109,6 +110,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $puedeOperarAlmacen) {
                ->execute([$idCentral, $insumoId, $loteId, 'envio', $cantidad, 'envio', $envioId, "Folio {$folio}: " . ($obs ?: 'Envío a unidad'), $userId]);
 
             $db->commit();
+            if (isset($folioEnvio) && function_exists('notificarEnvioConfirmado')) { try { notificarEnvioConfirmado($db, $folioEnvio, $unidadDestinoId ?? null); } catch (Exception $ne) {} }
             $msg = "Envío registrado con folio {$folio} (estado: En tránsito).";
         }
     } catch (Exception $e) {
