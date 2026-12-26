@@ -63,7 +63,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if (function_exists('crearNotificacion')) {
                     try {
                         crearNotificacion($db, 'almacen', "Nueva solicitud {$folioSol} con " . count($items) . " insumo(s) pendiente de revisión.");
-                    } catch (Exception $ne) {}
+                    } catch (\Throwable $ne) {}
                 }
 
                 $msgOk = "Solicitud {$folioSol} enviada a Almacén (" . count($items) . " insumo(s)).";
@@ -97,7 +97,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                     ? "Tu solicitud {$folio} fue rechazada por Almacén."
                                     : "Tu solicitud {$folio} está en proceso de envío.");
                             crearNotificacion($db, 'unidad', $txt, (int)$solRow['unidad_solicitante_id']);
-                        } catch (Exception $ne) {}
+                        } catch (\Throwable $ne) {}
                     }
 
                     if ($accion === 'enviar') {
