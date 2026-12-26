@@ -348,7 +348,7 @@ require_once __DIR__ . "/layout/header.php";
             </div>
             <div>
                 <label>Número de Lote</label>
-                <input type="text" name="numero_lote" placeholder="Ej. LOT-2026-01">
+                <input type="text" name="numero_lote" placeholder="Ej. LOT-2026-01" value="<?= e($loteSugerido) ?>">
             </div>
             <div>
                 <label>Fecha de Caducidad</label>
