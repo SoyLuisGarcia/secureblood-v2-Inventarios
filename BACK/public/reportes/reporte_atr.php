@@ -15,21 +15,19 @@ require_once dirname(__DIR__, 2) . '/config/folios_helper.php';
 
 $db = $conexion;
 
-require_once dirname(__DIR__, 2) . '/vendor/autoload.php';
+$autoload = dirname(__DIR__, 2) . '/vendor/autoload.php';
 
-// Comprobar FPDI
-if (!class_exists('setasign\\Fpdi\\Fpdi')) {
+if (!file_exists($autoload)) {
+    die('ERROR: No existe vendor/autoload.php');
+}
+
+require_once $autoload;
+
+if (!class_exists(\setasign\Fpdi\Fpdi::class)) {
     die('ERROR: No se pudo cargar la clase FPDI.');
 }
 
-// Plantilla
-$plantilla = dirname(__DIR__) . '/plantilla/FORMATO ATR.pdf';
-
-if (!is_file($plantilla)) {
-    throw new RuntimeException(
-        'No se encontró la plantilla: ' . $plantilla
-    );
-}
+$pdf = new \setasign\Fpdi\Fpdi();
 
 // ============================================================
 // 2. DATOS DEL COMPROBANTE
