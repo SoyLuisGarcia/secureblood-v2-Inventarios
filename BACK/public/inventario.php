@@ -416,4 +416,26 @@ require_once __DIR__ . "/layout/header.php";
 </div>
 <?php endif; ?>
 
+<?php ?>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  const selInsumo = document.querySelector('select[name="insumo_id"]');
+  const selLote   = document.querySelector('select[name="lote_id"]');
+  if (!selInsumo || !selLote) return;
+
+  const todasOpciones = Array.from(selLote.querySelectorAll('option')).filter(o => o.value !== '');
+
+  function filtrarLotes() {
+    const insumoId = selInsumo.value;
+    selLote.innerHTML = '<option value="">Selecciona lote...</option>';
+    const validas = todasOpciones.filter(o => !insumoId || o.getAttribute('data-insumo') === insumoId);
+    validas.forEach(o => selLote.appendChild(o.cloneNode(true)));
+    if (validas.length === 1) {
+      selLote.value = validas[0].value;
+    }
+  }
+
+  selInsumo.addEventListener('change', filtrarLotes);
+});
+</script>
 <?php require_once __DIR__ . "/layout/footer.php"; ?>
