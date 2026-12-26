@@ -11,7 +11,7 @@ $movs = [];
 $msgErr = '';
 try {
     $sql = "
-        SELECT m.id, m.tipo, m.cantidad, m.referencia, m.observaciones, m.fecha_movimiento,
+        SELECT m.id, m.tipo, m.cantidad, m.observaciones, m.fecha_movimiento,
                i.clave, i.nombre AS insumo_nombre,
                l.numero_lote,
                u.nombre AS unidad_nombre
@@ -22,9 +22,9 @@ try {
     ";
     $params = [];
     if ($raiz !== '') {
-        $sql .= " WHERE m.referencia LIKE ? OR i.clave LIKE ? OR i.nombre LIKE ? OR l.numero_lote LIKE ?";
+        $sql .= " WHERE i.clave LIKE ? OR i.nombre LIKE ? OR l.numero_lote LIKE ?";
         $like = '%' . $raiz . '%';
-        $params = [$like, '%' . $buscar . '%', '%' . $buscar . '%', '%' . $buscar . '%'];
+        $params = ['%' . $buscar . '%', '%' . $buscar . '%', '%' . $buscar . '%'];
     }
     $sql .= " ORDER BY m.id DESC LIMIT 200";
     $st = $db->prepare($sql);
