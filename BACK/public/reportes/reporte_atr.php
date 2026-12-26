@@ -16,7 +16,7 @@ require_once dirname(__DIR__, 2) . '/config/folios_helper.php';
 $db = $conexion;
 
 // Composer
-$autoload = dirname(__DIR__, 2) . '/vendor/autoload.php';
+$autoload = dirname(__DIR__, 3) . '/vendor/autoload.php';
 
 if (!is_file($autoload)) {
     throw new RuntimeException(
