@@ -22,9 +22,9 @@ try {
     ";
     $params = [];
     if ($raiz !== '') {
-        $sql .= " WHERE i.clave LIKE ? OR i.nombre LIKE ? OR l.numero_lote LIKE ?";
+        $sql .= " WHERE i.clave LIKE ? OR i.nombre LIKE ? OR l.numero_lote LIKE ? OR m.observaciones LIKE ? OR m.observaciones LIKE ?";
         $like = '%' . $raiz . '%';
-        $params = ['%' . $buscar . '%', '%' . $buscar . '%', '%' . $buscar . '%'];
+        $params = ['%' . $buscar . '%', '%' . $buscar . '%', '%' . $buscar . '%', '%' . $buscar . '%', $like];
     }
     $sql .= " ORDER BY m.id DESC LIMIT 200";
     $st = $db->prepare($sql);

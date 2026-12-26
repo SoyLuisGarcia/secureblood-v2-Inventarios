@@ -141,9 +141,9 @@ function sumarCategoria($db, $likeSql, $whereKpi) {
 
 $totContraste  = sumarCategoria($db, "i.categoria LIKE '%contraste%' OR i.nombre LIKE '%contraste%' OR i.nombre LIKE '%350mg%' OR i.nombre LIKE '%320mg%' OR i.nombre LIKE '%370mg%'", $whereKpi);
 $totJeringas   = sumarCategoria($db, "i.categoria LIKE '%jeringa%' OR i.nombre LIKE '%jeringa%' OR i.nombre LIKE '%medrad%'", $whereKpi);
-$totConectorY  = sumarCategoria($db, "i.nombre LIKE '%conector y%' OR i.nombre LIKE '%c.y%' OR i.clave LIKE '%CY%'", $whereKpi);
-$totConectorT  = sumarCategoria($db, "i.nombre LIKE '%conector t%' OR i.nombre LIKE '%c.t%' OR i.clave LIKE '%CT%'", $whereKpi);
-$totConectores = $totConectorY + $totConectorT;
+$totConectorY  = sumarCategoria($db, "i.nombre LIKE '%conector%y%' OR i.nombre LIKE '%c.y%' OR i.clave LIKE '%CY%'", $whereKpi);
+$totConectorT  = sumarCategoria($db, "i.nombre LIKE '%conector%t%' OR i.nombre LIKE '%c.t%' OR i.clave LIKE '%CT%'", $whereKpi);
+$totConectores = sumarCategoria($db, "i.categoria LIKE '%conector%' OR i.nombre LIKE '%conector%' OR i.clave LIKE '%CN-%'", $whereKpi);
 $totGadolinio  = sumarCategoria($db, "i.categoria LIKE '%gadolin%' OR i.nombre LIKE '%gadolin%'", $whereKpi);
 
 // Listado de existencias (FEFO)

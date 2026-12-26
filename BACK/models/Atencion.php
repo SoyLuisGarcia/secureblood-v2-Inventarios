@@ -63,7 +63,9 @@ class Atencion
 
         $unidadId  = (int)$data['unidad_id'];
         $usuarioId = !empty($data['usuario_id']) ? (int)$data['usuario_id'] : null;
-        $folio     = $data['folio'];
+        $folio     = !empty($data['folio'])
+            ? $data['folio']
+            : 'ATN-' . date('Ymd-His') . '-' . random_int(100, 999);
 
         $insumosAfectados = [];
 
@@ -145,7 +147,7 @@ class Atencion
                 $stDescuento->execute([$cantidad, (int)$existencia['id']]);
 
                 // Registrar salida por consumo en el Kardex
-                $obsKardex = "Consumo atención ATN-{$atencionId} | Folio: {$folio} | {$data['tipo_estudio']}";
+                $obsKardex = "Consumo atención ATN-{$atencionId} | {$data['tipo_estudio']}";
                 $stKardex->execute([$unidadId, $insumoId, $loteId, $cantidad, $atencionId, $obsKardex, $usuarioId]);
 
                 $insumosAfectados[$insumoId] = true;
