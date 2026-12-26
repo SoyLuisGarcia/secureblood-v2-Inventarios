@@ -248,8 +248,12 @@ require_once __DIR__ . "/layout/header.php";
                                             <input type="hidden" name="accion" value="toggle">
                                             <input type="hidden" name="id" value="<?= (int)$it['id'] ?>">
                                             <input type="hidden" name="activo" value="<?= (int)$it['activo'] ?>">
-                                            <button type="submit" class="cat-ic-btn warn" title="<?= (int)$it['activo'] === 1 ? 'Desactivar' : 'Activar' ?>">
-                                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>
+                                            <button type="submit" class="cat-ic-btn <?= (int)$it['activo'] === 1 ? 'warn' : '' ?>" title="<?= (int)$it['activo'] === 1 ? 'Desactivar' : 'Activar' ?>">
+                                                <?php if ((int)$it['activo'] === 1): ?>
+                                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>
+                                                <?php else: ?>
+                                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                                                <?php endif; ?>
                                             </button>
                                         </form>
                                     </div>
