@@ -15,20 +15,15 @@ require_once dirname(__DIR__, 2) . '/config/folios_helper.php';
 
 $db = $conexion;
 
-// Composer
-$autoload = dirname(__DIR__, 2) . '/vendor/autoload.php';
+// Cargar Composer
+require_once dirname(__DIR__, 2) . '/vendor/autoload.php';
 
-if (!is_file($autoload)) {
-    throw new RuntimeException(
-        'No se encontró vendor/autoload.php.'
-    );
+// Comprobar FPDI
+if (!class_exists('setasign\\Fpdi\\Fpdi')) {
+    die('ERROR: No se pudo cargar la clase FPDI.');
 }
 
-require_once $autoload;
-
-use setasign\Fpdi\Fpdi;
-
-// Plantilla institucional
+// Plantilla
 $plantilla = dirname(__DIR__) . '/plantilla/FORMATO ATR.pdf';
 
 if (!is_file($plantilla)) {
@@ -130,7 +125,7 @@ if (empty($datos['folio']) || empty($datos['unidad'])) {
     );
 }
 
-$pdf = new Fpdi('P', 'mm');
+$pdf = new \setasign\Fpdi\Fpdi();
 
 $pdf->SetAutoPageBreak(false);
 $pdf->SetMargins(10, 10, 10);
