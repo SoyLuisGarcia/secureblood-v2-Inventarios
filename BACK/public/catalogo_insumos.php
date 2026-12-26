@@ -6,6 +6,26 @@ $db = $conexion;
 $rolActual = strtolower(trim($_SESSION['rol'] ?? ($_SESSION['user']['rol'] ?? '')));
 $puedeEditar = in_array($rolActual, ['admin', 'administrador', 'almacen'], true);
 
+$prefijosCat = [
+    'Medios de contraste' => 'MC',
+    'Jeringas'            => 'JR',
+    'Conectores'          => 'CN',
+    'Gadolinio'           => 'GD',
+    'Otros'               => 'OT',
+];
+
+function generarSiguienteClave(PDO $db, string $categoria, array $prefijosCat): string {
+    $pref = $prefijosCat[$categoria] ?? 'OT';
+    $st = $db->prepare("SELECT clave FROM insumos WHERE clave LIKE ? ORDER BY clave DESC LIMIT 1");
+    $st->execute([$pref . '-%']);
+    $ultima = $st->fetchColumn();
+    $num = 1;
+    if ($ultima && preg_match('/^' . preg_quote($pref, '/') . '-(\d+)$/', $ultima, $m)) {
+        $num = ((int)$m[1]) + 1;
+    }
+    return sprintf('%s-%03d', $pref, $num);
+}
+
 $msgOk = '';
 $msgErr = '';
 
@@ -14,46 +34,39 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $puedeEditar) {
 
     try {
         if ($accion === 'crear') {
-            $clave        = strtoupper(trim($_POST['clave'] ?? ''));
+            $categoria    = trim($_POST['categoria'] ?? 'Otros');
+            $clave        = generarSiguienteClave($db, $categoria, $prefijosCat);
             $nombre       = trim($_POST['nombre'] ?? '');
-            $categoria    = trim($_POST['categoria'] ?? '');
             $unidadMedida = trim($_POST['unidad_medida'] ?? 'Pieza');
             $stockMinimo  = max(0, (int)($_POST['stock_minimo'] ?? 0));
 
-            if ($clave === '' || $nombre === '') {
-                $msgErr = 'La clave y el nombre son obligatorios.';
+            if ($nombre === '') {
+                $msgErr = 'El nombre del insumo es obligatorio.';
             } else {
-                $chk = $db->prepare("SELECT id FROM insumos WHERE clave = ? LIMIT 1");
-                $chk->execute([$clave]);
-                if ($chk->fetchColumn()) {
-                    $msgErr = "Ya existe un insumo con la clave {$clave}.";
-                } else {
-                    $ins = $db->prepare("
-                        INSERT INTO insumos (clave, nombre, categoria, unidad_medida, stock_minimo, activo)
-                        VALUES (?, ?, ?, ?, ?, 1)
-                    ");
-                    $ins->execute([$clave, $nombre, $categoria, $unidadMedida, $stockMinimo]);
-                    $msgOk = "Insumo {$clave} registrado.";
-                }
+                $ins = $db->prepare("
+                    INSERT INTO insumos (clave, nombre, categoria, unidad_medida, stock_minimo, activo)
+                    VALUES (?, ?, ?, ?, ?, 1)
+                ");
+                $ins->execute([$clave, $nombre, $categoria, $unidadMedida, $stockMinimo]);
+                $msgOk = "Insumo {$clave} registrado.";
             }
         } elseif ($accion === 'editar') {
             $id           = (int)($_POST['id'] ?? 0);
-            $clave        = strtoupper(trim($_POST['clave'] ?? ''));
             $nombre       = trim($_POST['nombre'] ?? '');
-            $categoria    = trim($_POST['categoria'] ?? '');
+            $categoria    = trim($_POST['categoria'] ?? 'Otros');
             $unidadMedida = trim($_POST['unidad_medida'] ?? 'Pieza');
             $stockMinimo  = max(0, (int)($_POST['stock_minimo'] ?? 0));
 
-            if ($id <= 0 || $clave === '' || $nombre === '') {
+            if ($id <= 0 || $nombre === '') {
                 $msgErr = 'Datos incompletos para actualizar.';
             } else {
                 $upd = $db->prepare("
                     UPDATE insumos
-                    SET clave = ?, nombre = ?, categoria = ?, unidad_medida = ?, stock_minimo = ?
+                    SET nombre = ?, categoria = ?, unidad_medida = ?, stock_minimo = ?
                     WHERE id = ?
                 ");
-                $upd->execute([$clave, $nombre, $categoria, $unidadMedida, $stockMinimo, $id]);
-                $msgOk = "Insumo {$clave} actualizado.";
+                $upd->execute([$nombre, $categoria, $unidadMedida, $stockMinimo, $id]);
+                $msgOk = "Insumo actualizado.";
             }
         } elseif ($accion === 'toggle') {
             $id     = (int)($_POST['id'] ?? 0);
@@ -68,12 +81,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $puedeEditar) {
     }
 }
 
+// Siguientes claves por categoría para vista previa inmediata en el modal
+$siguientesClaves = [];
+foreach ($prefijosCat as $catNombre => $pref) {
+    try {
+        $siguientesClaves[$catNombre] = generarSiguienteClave($db, $catNombre, $prefijosCat);
+    } catch (Exception $e) {
+        $siguientesClaves[$catNombre] = $pref . '-001';
+    }
+}
+
 $insumos = [];
 try {
     $insumos = $db->query("
-        SELECT id, clave, nombre, categoria, unidad_medida, stock_minimo, activo
-        FROM insumos
-        ORDER BY activo DESC, categoria ASC, nombre ASC
+        SELECT i.id, i.clave, i.nombre, i.categoria, i.unidad_medida, i.stock_minimo, i.activo,
+               COALESCE(SUM(e.cantidad), 0) AS stock_total
+        FROM insumos i
+        LEFT JOIN existencias e ON e.insumo_id = i.id
+        GROUP BY i.id, i.clave, i.nombre, i.categoria, i.unidad_medida, i.stock_minimo, i.activo
+        ORDER BY i.activo DESC, i.clave ASC
     ")->fetchAll(PDO::FETCH_ASSOC);
 } catch (Exception $e) {
     $msgErr = 'No se pudo consultar el catálogo: ' . $e->getMessage();
@@ -87,9 +113,13 @@ require_once __DIR__ . "/layout/header.php";
 ?>
 
 <style>
-.cat-toolbar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:18px}
+.cat-toolbar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:14px}
 .cat-search{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:8px 12px;min-width:260px}
 .cat-search input{border:none;outline:none;font-size:13.5px;width:100%;color:#0f172a}
+.cat-chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.cat-chip{border:1px solid #cbd5e1;background:#fff;color:#475569;border-radius:999px;padding:6px 14px;font-size:12.5px;font-weight:600;cursor:pointer;transition:.15s}
+.cat-chip:hover{border-color:#0891b2;color:#0e7490}
+.cat-chip.active{background:#0891b2;border-color:#0891b2;color:#fff}
 .cat-btn{display:inline-flex;align-items:center;gap:8px;border:none;border-radius:10px;padding:10px 16px;font-size:13.5px;font-weight:600;cursor:pointer;transition:.2s}
 .cat-btn-primary{background:#0891b2;color:#fff}
 .cat-btn-primary:hover{background:#0e7490}
@@ -103,6 +133,7 @@ require_once __DIR__ . "/layout/header.php";
 .cat-badge{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600}
 .cat-badge.on{background:#dcfce7;color:#166534}
 .cat-badge.off{background:#fee2e2;color:#991b1b}
+.cat-badge.low{background:#fef3c7;color:#92400e}
 .cat-badge.cat{background:#ecfeff;color:#0e7490}
 .cat-actions{display:flex;gap:6px;align-items:center}
 .cat-ic-btn{width:32px;height:32px;border-radius:8px;border:1px solid #e2e8f0;background:#fff;color:#475569;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:.15s}
@@ -120,6 +151,7 @@ require_once __DIR__ . "/layout/header.php";
 .cat-field{margin-bottom:14px}
 .cat-field label{display:block;font-size:12.5px;font-weight:600;color:#334155;margin-bottom:5px}
 .cat-field input,.cat-field select{width:100%;padding:9px 12px;border:1px solid #cbd5e1;border-radius:9px;font-size:13.5px;color:#0f172a;outline:none}
+.cat-field input[readonly]{background:#f1f5f9;color:#0e7490;font-weight:700;cursor:not-allowed}
 .cat-field input:focus,.cat-field select:focus{border-color:#0891b2;box-shadow:0 0 0 3px rgba(8,145,178,.12)}
 .cat-row-2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .cat-empty{text-align:center;padding:40px 20px;color:#64748b;font-size:14px}
@@ -152,6 +184,13 @@ require_once __DIR__ . "/layout/header.php";
     <?php endif; ?>
 </div>
 
+<div class="cat-chips" id="filtrosCat">
+    <button type="button" class="cat-chip active" data-cat="">Todos</button>
+    <?php foreach (array_keys($prefijosCat) as $catOpt): ?>
+        <button type="button" class="cat-chip" data-cat="<?= e(mb_strtolower($catOpt)) ?>"><?= e($catOpt) ?></button>
+    <?php endforeach; ?>
+</div>
+
 <div class="cat-card">
     <?php if (empty($insumos)): ?>
         <div class="cat-empty">
@@ -166,19 +205,31 @@ require_once __DIR__ . "/layout/header.php";
                         <th>Nombre</th>
                         <th>Categoría</th>
                         <th>Unidad</th>
-                        <th>Stock mínimo</th>
+                        <th>Existencia</th>
+                        <th>Mínimo</th>
                         <th>Estado</th>
                         <?php if ($puedeEditar): ?><th style="width:96px">Acciones</th><?php endif; ?>
                     </tr>
                 </thead>
                 <tbody>
-                    <?php foreach ($insumos as $it): ?>
-                        <tr>
+                    <?php foreach ($insumos as $it):
+                        $stockTotal = (int)$it['stock_total'];
+                        $stockMin   = (int)$it['stock_minimo'];
+                        $estaBajo   = ((int)$it['activo'] === 1 && $stockTotal <= $stockMin);
+                    ?>
+                        <tr data-cat="<?= e(mb_strtolower($it['categoria'] ?: 'otros')) ?>">
                             <td><strong><?= e($it['clave']) ?></strong></td>
                             <td><?= e($it['nombre']) ?></td>
                             <td><span class="cat-badge cat"><?= e($it['categoria'] ?: 'General') ?></span></td>
                             <td><?= e($it['unidad_medida'] ?: 'Pieza') ?></td>
-                            <td><?= (int)$it['stock_minimo'] ?></td>
+                            <td>
+                                <?php if ($estaBajo): ?>
+                                    <span class="cat-badge low"><?= $stockTotal ?></span>
+                                <?php else: ?>
+                                    <strong><?= $stockTotal ?></strong>
+                                <?php endif; ?>
+                            </td>
+                            <td><?= $stockMin ?></td>
                             <td>
                                 <?php if ((int)$it['activo'] === 1): ?>
                                     <span class="cat-badge on">Activo</span>
@@ -227,12 +278,18 @@ require_once __DIR__ . "/layout/header.php";
 
             <div class="cat-row-2">
                 <div class="cat-field">
-                    <label for="fClave">Clave</label>
-                    <input type="text" name="clave" id="fClave" placeholder="Ej. MC-350" required>
+                    <label for="fCategoria">Categoría</label>
+                    <select name="categoria" id="fCategoria" onchange="actualizarSugeridos()">
+                        <option value="Medios de contraste">Medios de contraste</option>
+                        <option value="Jeringas">Jeringas</option>
+                        <option value="Conectores">Conectores</option>
+                        <option value="Gadolinio">Gadolinio</option>
+                        <option value="Otros">Otros</option>
+                    </select>
                 </div>
                 <div class="cat-field">
-                    <label for="fStockMin">Stock mínimo</label>
-                    <input type="number" name="stock_minimo" id="fStockMin" min="0" value="5" required>
+                    <label for="fClave">Clave (automática)</label>
+                    <input type="text" name="clave" id="fClave" readonly>
                 </div>
             </div>
 
@@ -243,16 +300,6 @@ require_once __DIR__ . "/layout/header.php";
 
             <div class="cat-row-2">
                 <div class="cat-field">
-                    <label for="fCategoria">Categoría</label>
-                    <select name="categoria" id="fCategoria">
-                        <option value="Medios de contraste">Medios de contraste</option>
-                        <option value="Jeringas">Jeringas</option>
-                        <option value="Conectores">Conectores</option>
-                        <option value="Gadolinio">Gadolinio</option>
-                        <option value="Otros">Otros</option>
-                    </select>
-                </div>
-                <div class="cat-field">
                     <label for="fUnidad">Unidad de medida</label>
                     <select name="unidad_medida" id="fUnidad">
                         <option value="Frasco">Frasco</option>
@@ -261,6 +308,10 @@ require_once __DIR__ . "/layout/header.php";
                         <option value="Paquete">Paquete</option>
                         <option value="mL">mL</option>
                     </select>
+                </div>
+                <div class="cat-field">
+                    <label for="fStockMin">Stock mínimo</label>
+                    <input type="number" name="stock_minimo" id="fStockMin" min="0" value="5" required>
                 </div>
             </div>
 
@@ -274,18 +325,35 @@ require_once __DIR__ . "/layout/header.php";
 <?php endif; ?>
 
 <script>
+const siguientesClaves = <?= json_encode($siguientesClaves, JSON_UNESCAPED_UNICODE) ?>;
+const unidadSugerida = {
+    'Medios de contraste': 'Frasco',
+    'Gadolinio': 'Frasco',
+    'Jeringas': 'Pieza',
+    'Conectores': 'Pieza',
+    'Otros': 'Pieza'
+};
 const modal = document.getElementById('modalInsumo');
+
+function actualizarSugeridos() {
+    if (document.getElementById('formAccion').value !== 'crear') return;
+    const cat = document.getElementById('fCategoria').value;
+    document.getElementById('fClave').value = siguientesClaves[cat] || 'OT-001';
+    document.getElementById('fUnidad').value = unidadSugerida[cat] || 'Pieza';
+}
+
 function abrirModalCrear() {
     document.getElementById('modalTitulo').textContent = 'Nuevo insumo';
     document.getElementById('formAccion').value = 'crear';
     document.getElementById('formId').value = '';
-    document.getElementById('fClave').value = '';
+    document.getElementById('fCategoria').value = 'Medios de contraste';
     document.getElementById('fNombre').value = '';
     document.getElementById('fStockMin').value = 5;
-    document.getElementById('fCategoria').value = 'Medios de contraste';
-    document.getElementById('fUnidad').value = 'Frasco';
+    actualizarSugeridos();
     modal.classList.add('open');
+    setTimeout(() => document.getElementById('fNombre').focus(), 50);
 }
+
 function abrirModalEditar(it) {
     document.getElementById('modalTitulo').textContent = 'Editar insumo';
     document.getElementById('formAccion').value = 'editar';
@@ -297,23 +365,36 @@ function abrirModalEditar(it) {
     document.getElementById('fUnidad').value = it.unidad_medida || 'Pieza';
     modal.classList.add('open');
 }
+
 function cerrarModal() {
     if (modal) modal.classList.remove('open');
 }
+
 if (modal) {
     modal.addEventListener('click', function(e) {
         if (e.target === modal) cerrarModal();
     });
 }
-const buscador = document.getElementById('buscarInsumo');
-if (buscador) {
-    buscador.addEventListener('input', function() {
-        const q = this.value.toLowerCase();
-        document.querySelectorAll('#tablaInsumos tbody tr').forEach(tr => {
-            tr.style.display = tr.textContent.toLowerCase().includes(q) ? '' : 'none';
-        });
+
+let catFiltro = '';
+function filtrarTabla() {
+    const q = (document.getElementById('buscarInsumo')?.value || '').toLowerCase();
+    document.querySelectorAll('#tablaInsumos tbody tr').forEach(tr => {
+        const matchCat = !catFiltro || tr.dataset.cat === catFiltro;
+        const matchTxt = tr.textContent.toLowerCase().includes(q);
+        tr.style.display = (matchCat && matchTxt) ? '' : 'none';
     });
 }
+
+document.getElementById('buscarInsumo')?.addEventListener('input', filtrarTabla);
+document.querySelectorAll('#filtrosCat .cat-chip').forEach(btn => {
+    btn.addEventListener('click', function() {
+        document.querySelectorAll('#filtrosCat .cat-chip').forEach(b => b.classList.remove('active'));
+        this.classList.add('active');
+        catFiltro = this.dataset.cat || '';
+        filtrarTabla();
+    });
+});
 </script>
 
 <?php require_once __DIR__ . "/layout/footer.php"; ?>
