@@ -102,12 +102,12 @@ $fecha = (string)($envio['fecha_envio'] ?? date('Y-m-d H:i:s'));
       Imprimir vista previa
     </button>
 
-    <a href="../reportes/reporte_atr.php?id=<?= $envioId ?>"
-       target="_blank"
-       rel="noopener"
-       class="btn btn-pdf">
-      Descargar comprobante PDF
-    </a>
+<a href="reporte_atr.php?id=<?= $envioId ?>"
+   target="_blank"
+   rel="noopener"
+   class="btn btn-pdf">
+    Descargar comprobante PDF
+</a>
   </div>
 
   <div class="sheet">
