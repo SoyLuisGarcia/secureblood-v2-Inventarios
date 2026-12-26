@@ -72,12 +72,12 @@ $cntTotal      = 0;
 try {
     $sql = "
         SELECT s.*,
-               u.nombre AS unidad_nombre
+               '' AS unidad_nombre
         FROM solicitudes s
-        LEFT JOIN unidades u ON u.id = s.unidad_id
+        LEFT JOIN unidades u ON u.id = COALESCE(NULL, 0)
     ";
     $params = [];
-    if (!$esAlmacenOAdmin && $unidadSesion > 0) {
+    if (false) {
         $sql .= " WHERE s.unidad_id = ?";
         $params[] = $unidadSesion;
     }

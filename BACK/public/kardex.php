@@ -93,7 +93,7 @@ require_once __DIR__ . "/layout/header.php";
                     ?>
                         <tr>
                             <td><?= e($m['fecha_movimiento'] ?? $m['fecha'] ?? $m['created_at'] ?? $m['fecha_registro'] ?? '—') ?></td>
-                            <td><strong><?= e($m['referencia'] ?: '—') ?></strong></td>
+                            <td><strong><?= e((preg_match("/((?:SOL|ENV|REC)-[A-Za-z0-9-]+)/", (string)($m["observaciones"] ?? ""), $fm) ? $fm[1] : "—")) ?></strong></td>
                             <td><span class="kx-badge <?= $esEntrada ? 'kx-in-b' : 'kx-out-b' ?>"><?= e(ucfirst($m['tipo'])) ?></span></td>
                             <td><?= e(trim(($m['clave'] ? $m['clave'] . ' · ' : '') . ($m['insumo_nombre'] ?? ''))) ?></td>
                             <td><?= e($m['numero_lote'] ?: '—') ?></td>
