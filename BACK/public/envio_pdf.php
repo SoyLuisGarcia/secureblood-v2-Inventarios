@@ -3,6 +3,11 @@ require_once __DIR__ . "/../middleware/auth.php";
 require_once __DIR__ . "/../config/database.php";
 require_once __DIR__ . "/../config/folios_helper.php";
 $db = $conexion;
+if (!function_exists('e')) {
+    function e($str): string {
+        return htmlspecialchars((string)$str, ENT_QUOTES, 'UTF-8');
+    }
+}
 
 $envioId = (int)($_GET['id'] ?? 0);
 if ($envioId <= 0) {
