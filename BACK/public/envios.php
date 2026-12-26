@@ -2,79 +2,217 @@
 require_once __DIR__ . "/../middleware/auth.php";
 require_once __DIR__ . "/../config/database.php";
 require_once __DIR__ . "/../config/folios_helper.php";
+require_once __DIR__ . "/../config/notificaciones_helper.php";
 $db = $conexion;
 
-$envios = [];
+$msgOk = '';
 $msgErr = '';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['accion'] ?? '') === 'confirmar_envio') {
+    $envioId = (int)($_POST['envio_id'] ?? 0);
+    if ($envioId > 0) {
+        try {
+            $stE = $db->prepare("SELECT * FROM envios WHERE id = ? LIMIT 1");
+            $stE->execute([$envioId]);
+            $ev = $stE->fetch(PDO::FETCH_ASSOC);
+
+            if ($ev && strtolower((string)$ev['estado']) !== 'recibido') {
+                $db->beginTransaction();
+                $stUp = $db->prepare("UPDATE envios SET estado = 'recibido' WHERE id = ?");
+                $stUp->execute([$envioId]);
+                $db->commit();
+
+                if (function_exists('crearNotificacion')) {
+                    try {
+                        $folioRec = transformarFolio((string)$ev['folio'], 'REC');
+                        crearNotificacion($db, 'almacen', "Envío {$ev['folio']} confirmado como recibido ({$folioRec}).");
+                    } catch (Exception $ne) {}
+                }
+                $msgOk = "Recepción confirmada para el envío {$ev['folio']}.";
+            }
+        } catch (Exception $e) {
+            if ($db->inTransaction()) $db->rollBack();
+            $msgErr = "No se pudo confirmar el envío: " . $e->getMessage();
+        }
+    }
+}
+
+$envios = [];
+$detallesPorEnvio = [];
 try {
     $envios = $db->query("
-        SELECT e.id, e.folio, e.estado, e.fecha_envio,
-               u.nombre AS unidad_destino
+        SELECT e.*, u.nombre AS unidad_destino
         FROM envios e
         LEFT JOIN unidades u ON u.id = e.unidad_destino_id
         ORDER BY e.id DESC LIMIT 100
     ")->fetchAll(PDO::FETCH_ASSOC);
+
+    foreach ($envios as $ev) {
+        $eid = (int)$ev['id'];
+        $items = [];
+        try {
+            $stD = $db->prepare("
+                SELECT d.cantidad_enviada AS cantidad, i.clave, i.nombre AS insumo_nombre, l.numero_lote
+                FROM envio_detalles d
+                LEFT JOIN insumos i ON i.id = d.insumo_id
+                LEFT JOIN insumo_lotes l ON l.id = d.lote_id
+                WHERE d.envio_id = ?
+            ");
+            $stD->execute([$eid]);
+            $items = $stD->fetchAll(PDO::FETCH_ASSOC);
+        } catch (Exception $eD) {}
+
+        if (empty($items) && !empty($ev['folio'])) {
+            try {
+                $stM = $db->prepare("
+                    SELECT m.cantidad, i.clave, i.nombre AS insumo_nombre, l.numero_lote
+                    FROM movimientos_inventario m
+                    LEFT JOIN insumos i ON i.id = m.insumo_id
+                    LEFT JOIN insumo_lotes l ON l.id = m.lote_id
+                    WHERE m.observaciones LIKE ?
+                ");
+                $stM->execute(['%' . $ev['folio'] . '%']);
+                $items = $stM->fetchAll(PDO::FETCH_ASSOC);
+            } catch (Exception $eM) {}
+        }
+        $detallesPorEnvio[$eid] = $items;
+    }
 } catch (Exception $e) {
-    $msgErr = '';
+    $msgErr = $e->getMessage();
 }
 
-$baseUrl = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost');
-$scriptDir = rtrim(dirname($_SERVER['SCRIPT_NAME'] ?? '/BACK/public/envios.php'), '/');
-
-$pageTitle = "Envíos (QR)";
-$pageSub   = "Despacho a unidades con folio único ENV y código QR";
+$pageTitle = "Envíos y Comprobantes";
+$pageSub   = "Revisa los insumos enviados, confirma la recepción y genera tu vale PDF";
 $active    = "envios";
 require_once __DIR__ . "/layout/header.php";
 ?>
 
-<div style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:18px 20px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
-    <div style="font-size:13.5px;color:#475569;">
-        Cada envío hereda el folio raíz de su solicitud (<strong>SOL-XXX-AAAA → ENV-XXX-AAAA</strong>) o genera un folio directo si es urgente.
-    </div>
-    <a href="inventario.php" style="display:inline-flex;align-items:center;gap:8px;background:#0891b2;color:#fff;padding:9px 16px;border-radius:10px;font-size:13.5px;font-weight:600;text-decoration:none;">
-        Registrar Salida / Envío
-    </a>
+<style>
+.ev-card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden;box-shadow:0 2px 10px rgba(15,23,42,.03)}
+.ev-tbl{width:100%;border-collapse:collapse;font-size:13.5px}
+.ev-tbl th{text-align:left;padding:12px 14px;background:#f8fafc;color:#475569;font-size:12px;text-transform:uppercase;border-bottom:1px solid #e2e8f0}
+.ev-tbl td{padding:11px 14px;border-bottom:1px solid #f1f5f9;color:#1e293b}
+.ev-btn{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:8px;font-size:12.5px;font-weight:600;border:none;cursor:pointer;text-decoration:none}
+.ev-btn-ok{background:#0891b2;color:#fff}
+.ev-btn-pdf{background:#f1f5f9;color:#0f172a;border:1px solid #cbd5e1}
+.ev-badge{display:inline-flex;padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:600}
+.ev-st-tr{background:#e0f2fe;color:#0369a1}
+.ev-st-ok{background:#dcfce7;color:#166534}
+.ev-modal-bg{display:none;position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:2000;align-items:center;justify-content:center;padding:16px}
+.ev-modal-bg.open{display:flex}
+.ev-modal{background:#fff;border-radius:14px;width:100%;max-width:540px;overflow:hidden;box-shadow:0 20px 50px rgba(15,23,42,.25)}
+.ev-modal-hd{background:#0891b2;color:#fff;padding:14px 20px;display:flex;justify-content:space-between;align-items:center;font-weight:700}
+.ev-modal-bd{padding:20px}
+</style>
+
+<?php if ($msgOk): ?>
+  <div style="background:#dcfce7;color:#166534;border:1px solid #bbf7d0;padding:12px 16px;border-radius:10px;margin-bottom:14px;font-size:13.5px;"><?= e($msgOk) ?></div>
+<?php endif; ?>
+<?php if ($msgErr): ?>
+  <div style="background:#fee2e2;color:#991b1b;border:1px solid #fecaca;padding:12px 16px;border-radius:10px;margin-bottom:14px;font-size:13.5px;"><?= e($msgErr) ?></div>
+<?php endif; ?>
+
+<div style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:16px 20px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+  <div style="font-size:13.5px;color:#475569;">
+    Verifica los insumos recibidos antes de confirmar y descarga el <strong>PDF de comprobación</strong> para firmas.
+  </div>
+  <a href="inventario.php" class="ev-btn ev-btn-ok">Registrar Salida / Envío</a>
 </div>
 
-<div style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden;box-shadow:0 2px 10px rgba(15,23,42,.03);">
-    <?php if (empty($envios)): ?>
-        <div style="padding:38px 20px;text-align:center;color:#64748b;font-size:14px;">
-            Aún no hay envíos registrados. Cuando realices una salida desde <strong>Almacén / Entradas</strong> aparecerá aquí con su código QR.
-        </div>
-    <?php else: ?>
-        <div style="overflow-x:auto">
-            <table style="width:100%;border-collapse:collapse;font-size:13.5px;">
-                <thead>
-                    <tr style="background:#f8fafc;color:#475569;font-size:12px;text-transform:uppercase;">
-                        <th style="text-align:left;padding:12px 14px;border-bottom:1px solid #e2e8f0;">Folio</th>
-                        <th style="text-align:left;padding:12px 14px;border-bottom:1px solid #e2e8f0;">Unidad destino</th>
-                        <th style="text-align:left;padding:12px 14px;border-bottom:1px solid #e2e8f0;">Fecha</th>
-                        <th style="text-align:left;padding:12px 14px;border-bottom:1px solid #e2e8f0;">Estado</th>
-                        <th style="text-align:left;padding:12px 14px;border-bottom:1px solid #e2e8f0;">QR Recepción</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php foreach ($envios as $ev):
-                        $raiz = extraerRaizFolio((string)$ev['folio']);
-                        $urlRec = $baseUrl . $scriptDir . '/recepciones.php?folio=' . urlencode($raiz);
-                        $qrImg = 'https://api.qrserver.com/v1/create-qr-code/?size=72x72&data=' . urlencode($urlRec);
-                    ?>
-                        <tr>
-                            <td style="padding:11px 14px;border-bottom:1px solid #f1f5f9;"><strong><?= e($ev['folio']) ?></strong></td>
-                            <td style="padding:11px 14px;border-bottom:1px solid #f1f5f9;"><?= e($ev['unidad_destino'] ?: '—') ?></td>
-                            <td style="padding:11px 14px;border-bottom:1px solid #f1f5f9;"><?= e($ev['fecha_envio']) ?></td>
-                            <td style="padding:11px 14px;border-bottom:1px solid #f1f5f9;"><?= e(ucfirst($ev['estado'] ?: 'En tránsito')) ?></td>
-                            <td style="padding:11px 14px;border-bottom:1px solid #f1f5f9;">
-                                <a href="recepciones.php?folio=<?= urlencode($raiz) ?>" title="Abrir recepción <?= e($raiz) ?>">
-                                    <img src="<?= e($qrImg) ?>" width="54" height="54" alt="QR <?= e($ev['folio']) ?>" style="border:1px solid #e2e8f0;border-radius:6px;">
-                                </a>
-                            </td>
-                        </tr>
-                    <?php endforeach; ?>
-                </tbody>
-            </table>
-        </div>
-    <?php endif; ?>
+<div class="ev-card">
+  <?php if (empty($envios)): ?>
+    <div style="padding:38px 20px;text-align:center;color:#64748b;font-size:14px;">Aún no hay envíos registrados.</div>
+  <?php else: ?>
+    <div style="overflow-x:auto">
+      <table class="ev-tbl">
+        <thead>
+          <tr>
+            <th>Folio</th>
+            <th>Unidad destino</th>
+            <th>Fecha</th>
+            <th>Estado</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          <?php foreach ($envios as $ev):
+            $eid = (int)$ev['id'];
+            $estRaw = strtolower((string)($ev['estado'] ?? 'en_transito'));
+            $esRecibido = ($estRaw === 'recibido');
+            $itemsJson = htmlspecialchars(json_encode($detallesPorEnvio[$eid] ?? [], JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8');
+          ?>
+            <tr>
+              <td><strong><?= e($ev['folio']) ?></strong></td>
+              <td><?= e($ev['unidad_destino'] ?: '—') ?></td>
+              <td><?= e($ev['fecha_envio'] ?? '—') ?></td>
+              <td>
+                <span class="ev-badge <?= $esRecibido ? 'ev-st-ok' : 'ev-st-tr' ?>">
+                  <?= e(ucfirst(str_replace('_', ' ', $estRaw))) ?>
+                </span>
+              </td>
+              <td>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                  <?php if (!$esRecibido): ?>
+                    <button type="button" class="ev-btn ev-btn-ok"
+                            onclick='abrirConfirmar(<?= $eid ?>, <?= json_encode($ev["folio"]) ?>, <?= json_encode($ev["unidad_destino"] ?: "") ?>, <?= $itemsJson ?>)'>
+                      Revisar / Confirmar
+                    </button>
+                  <?php endif; ?>
+                  <a href="envio_pdf.php?id=<?= $eid ?>" target="_blank" class="ev-btn ev-btn-pdf">
+                    PDF Comprobante
+                  </a>
+                </div>
+              </td>
+            </tr>
+          <?php endforeach; ?>
+        </tbody>
+      </table>
+    </div>
+  <?php endif; ?>
 </div>
+
+<div class="ev-modal-bg" id="modalConfEnv">
+  <div class="ev-modal">
+    <div class="ev-modal-hd">
+      <span id="mcTitulo">Revisar envío</span>
+      <button type="button" onclick="cerrarConfirmar()" style="background:none;border:none;color:#fff;font-size:20px;cursor:pointer;">&times;</button>
+    </div>
+    <div class="ev-modal-bd">
+      <div id="mcSub" style="font-size:13px;color:#475569;margin-bottom:12px;"></div>
+      <div id="mcLista" style="border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;margin-bottom:16px;"></div>
+      <form method="POST" style="display:flex;justify-content:flex-end;gap:10px;">
+        <input type="hidden" name="accion" value="confirmar_envio">
+        <input type="hidden" name="envio_id" id="mcEnvioId" value="">
+        <button type="button" onclick="cerrarConfirmar()" class="ev-btn ev-btn-pdf">Cancelar</button>
+        <button type="submit" class="ev-btn ev-btn-ok">Confirmar que todo está bien</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+function abrirConfirmar(id, folio, unidad, items) {
+  document.getElementById('mcEnvioId').value = id;
+  document.getElementById('mcTitulo').textContent = 'Revisar envío ' + folio;
+  document.getElementById('mcSub').textContent = 'Verifica que los siguientes insumos coincidan con lo entregado a ' + (unidad || 'la unidad') + ':';
+
+  let html = '<table style="width:100%;border-collapse:collapse;font-size:13px;">';
+  html += '<thead><tr style="background:#f8fafc;color:#475569;"><th style="text-align:left;padding:8px 12px;">Insumo</th><th style="text-align:left;padding:8px 12px;">Lote</th><th style="text-align:right;padding:8px 12px;">Cant.</th></tr></thead><tbody>';
+  if (!items || !items.length) {
+    html += '<tr><td colspan="3" style="padding:14px;text-align:center;color:#64748b;">No se encontró desglose de insumos, pero puedes confirmar el folio.</td></tr>';
+  } else {
+    items.forEach(it => {
+      const nom = (it.clave ? it.clave + ' · ' : '') + (it.insumo_nombre || 'Insumo');
+      html += `<tr style="border-top:1px solid #e2e8f0;"><td style="padding:8px 12px;">${nom}</td><td style="padding:8px 12px;">${it.numero_lote || '—'}</td><td style="padding:8px 12px;text-align:right;font-weight:700;">${it.cantidad || 0}</td></tr>`;
+    });
+  }
+  html += '</tbody></table>';
+  document.getElementById('mcLista').innerHTML = html;
+  document.getElementById('modalConfEnv').classList.add('open');
+}
+function cerrarConfirmar() {
+  document.getElementById('modalConfEnv').classList.remove('open');
+}
+</script>
 
 <?php require_once __DIR__ . "/layout/footer.php"; ?>
