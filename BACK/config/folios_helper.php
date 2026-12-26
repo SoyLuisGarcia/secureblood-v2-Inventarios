@@ -24,7 +24,7 @@ if (!function_exists('siguienteNumeroFolio')) {
                 $st->execute(['%' . $sufijo . '%']);
                 $rows = $st->fetchAll(PDO::FETCH_COLUMN);
                 foreach ($rows as $folio) {
-                    if (preg_match('/^(?:SOL|ENV|REC)-(\d+)-' . $anio . '(?:-P\d+)?$/i', (string)$folio, $m)) {
+                    if (preg_match('/^(?:SOL|ENV|REC|ENT)-(\d+)-' . $anio . '(?:-P\d+)?$/i', (string)$folio, $m)) {
                         $n = (int)$m[1];
                         if ($n > $max) $max = $n;
                     }
@@ -54,7 +54,7 @@ if (!function_exists('transformarFolio')) {
     function transformarFolio(string $folioOrigen, string $nuevoPrefijo, ?int $parcial = null): string
     {
         $nuevoPrefijo = strtoupper(trim($nuevoPrefijo));
-        if (preg_match('/^(?:SOL|ENV|REC)-(\d+-\d{4})/i', trim($folioOrigen), $m)) {
+        if (preg_match('/^(?:SOL|ENV|REC|ENT)-(\d+-\d{4})/i', trim($folioOrigen), $m)) {
             $base = $nuevoPrefijo . '-' . $m[1];
         } else {
             $base = $nuevoPrefijo . '-' . trim($folioOrigen);

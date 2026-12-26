@@ -67,7 +67,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $puedeOperarAlmacen) {
 
             // 3. Registrar en Kardex
             $db->prepare("INSERT INTO movimientos_inventario (unidad_id, insumo_id, lote_id, tipo, cantidad, referencia_tipo, observaciones, usuario_id) VALUES (?,?,?,?,?,?,?,?)")
-               ->execute([$idCentral, $insumoId, $loteId, 'entrada', $cantidad, 'entrada_manual', $obs ?: 'Entrada a Almacén Central', $userId]);
+               ->execute([$idCentral, $insumoId, $loteId, 'entrada', $cantidad, 'entrada_manual', $obs ?: ('Folio ' . generarFolioRaiz($db, 'ENT') . ': Entrada a Almacén Central'), $userId]);
 
             $db->commit();
             if (isset($folioEnvio) && function_exists('notificarEnvioConfirmado')) { try { notificarEnvioConfirmado($db, $folioEnvio, $unidadDestinoId ?? null); } catch (Exception $ne) {} }
