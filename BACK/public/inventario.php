@@ -123,7 +123,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $puedeOperarAlmacen) {
 // Catálogos para selects y KPIs
 $unidades = $db->query("SELECT id, codigo, nombre, tipo FROM unidades WHERE activo = 1 ORDER BY tipo DESC, id ASC")->fetchAll(PDO::FETCH_ASSOC);
 $insumos  = $db->query("SELECT id, clave, nombre, unidad_medida FROM insumos WHERE activo = 1 ORDER BY nombre ASC")->fetchAll(PDO::FETCH_ASSOC);
-$lotes    = $db->query("SELECT l.id, l.insumo_id, l.numero_lote, l.fecha_caducidad, COALESCE(e.cantidad,0) AS stock FROM insumo_lotes l LEFT JOIN existencias e ON e.lote_id = l.id AND e.unidad_id = {$idCentral} WHERE COALESCE(e.cantidad,0) > 0 ORDER BY l.fecha_caducidad ASC")->fetchAll(PDO::FETCH_ASSOC);
+$lotes    = $db->query("SELECT l.id, l.insumo_id, l.numero_lote, l.fecha_caducidad, i.clave, i.nombre AS insumo_nombre, COALESCE(e.cantidad,0) AS stock FROM insumo_lotes l INNER JOIN insumos i ON i.id = l.insumo_id LEFT JOIN existencias e ON e.lote_id = l.id AND e.unidad_id = {$idCentral} WHERE COALESCE(e.cantidad,0) > 0 ORDER BY l.fecha_caducidad ASC")->fetchAll(PDO::FETCH_ASSOC);
 
 $whereKpi = $filtroUnidad > 0 ? "AND e.unidad_id = " . (int)$filtroUnidad : "";
 function sumarCategoria($db, $likeSql, $whereKpi) {
@@ -398,7 +398,7 @@ require_once __DIR__ . "/layout/header.php";
                 <select name="lote_id" required>
                     <option value="">Selecciona...</option>
                     <?php foreach ($lotes as $l): ?>
-                        <option value="<?= (int)$l['id'] ?>"><?= htmlspecialchars($l['numero_lote']) ?> (Disp: <?= (int)$l['stock'] ?>)</option>
+                        <option value="<?= (int)$l['id'] ?>" data-insumo="<?= (int)$l['insumo_id'] ?>"><?= htmlspecialchars($l['clave'] . ' · ' . $l['insumo_nombre'] . ' — ' . $l['numero_lote']) ?> (Disp: <?= (int)$l['stock'] ?>)</option>
                     <?php endforeach; ?>
                 </select>
             </div>
