@@ -27,7 +27,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['accion'] ?? '') === 'crear
             $db->beginTransaction();
 
             $st = $db->prepare("
-                INSERT INTO solicitudes (folio, unidad_id, usuario_id, estado, observaciones)
+                INSERT INTO solicitudes (folio, unidad_solicitante_id, usuario_id, estado, observaciones)
                 VALUES (?, ?, ?, 'pendiente', ?)
             ");
             $st->execute([$folioSol, $unidadId, $usuarioId ?: null, $obs]);
@@ -72,13 +72,13 @@ $cntTotal      = 0;
 try {
     $sql = "
         SELECT s.*,
-               '' AS unidad_nombre
+               u.nombre AS unidad_nombre
         FROM solicitudes s
-        LEFT JOIN unidades u ON u.id = COALESCE(NULL, 0)
+        LEFT JOIN unidades u ON u.id = s.unidad_solicitante_id
     ";
     $params = [];
-    if (false) {
-        $sql .= " WHERE s.unidad_id = ?";
+    if (!$esAlmacenOAdmin && $unidadSesion > 0) {
+        $sql .= " WHERE s.unidad_solicitante_id = ?";
         $params[] = $unidadSesion;
     }
     $sql .= " ORDER BY s.id DESC LIMIT 100";
