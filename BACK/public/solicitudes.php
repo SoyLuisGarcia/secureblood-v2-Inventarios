@@ -217,10 +217,8 @@ require_once __DIR__ . "/layout/header.php";
 
 <?php if ($msgOk): ?>
     <div style="background:#dcfce7;color:#166534;border:1px solid #bbf7d0;padding:12px 16px;border-radius:10px;margin-bottom:14px;font-size:13.5px;"><?= e($msgOk) ?></div>
-<?php endif; ?>
 <?php if ($msgErr): ?>
     <div style="background:#fee2e2;color:#991b1b;border:1px solid #fecaca;padding:12px 16px;border-radius:10px;margin-bottom:14px;font-size:13.5px;"><?= e($msgErr) ?></div>
-<?php endif; ?>
 
 <div class="sol-kpis">
     <div class="sol-kpi">
@@ -326,7 +324,6 @@ require_once __DIR__ . "/layout/header.php";
     <?php endif; ?>
 </div>
 
-<?php if (!$esAlmacenOAdmin): ?>
 <div class="sol-modal-bg" id="modalSol">
     <div class="sol-modal">
         <div class="sol-modal-hd">
