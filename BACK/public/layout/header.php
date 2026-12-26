@@ -285,13 +285,18 @@ header.adm-top button.btn-toggle:hover { background: rgba(255, 255, 255, 0.35); 
                 <button class="btn-notif" id="btnNotif" title="Centro de Notificaciones">
                     <?= icono('bell', 20) ?>
                     <?php if ($conteoNotif > 0): ?>
-                        <span class="notif-badge"><?= $conteoNotif ?></span>
+                        <span class="notif-badge" id="notifBadge"><?= $conteoNotif ?></span>
                     <?php endif; ?>
                 </button>
                 <div class="notif-dropdown" id="notifDropdown">
                     <div class="notif-header">
-                        Centro de Notificaciones
-                        <span style="font-size:11px; color:var(--muted); font-weight:normal;"><?= $conteoNotif ?> nuevas</span>
+                        Notificaciones
+                        <span style="display:flex;align-items:center;gap:8px;">
+                            <span id="notifCountText" style="font-size:11px; color:var(--muted); font-weight:normal;"><?= $conteoNotif ?> nuevas</span>
+                            <?php if ($conteoNotif > 0): ?>
+                                <button type="button" onclick="marcarTodasLeidas()" style="background:none;border:none;color:var(--primary-dark);font-size:11px;font-weight:600;cursor:pointer;padding:0;">Marcar todas</button>
+                            <?php endif; ?>
+                        </span>
                     </div>
                     <div class="notif-body">
                         <?php if (empty($notificaciones)): ?>

@@ -1,27 +1,19 @@
 <?php
-require_once "../../middleware/auth.php";
-require_once "../../config/database.php";
+require_once __DIR__ . '/../../middleware/auth.php';
+require_once __DIR__ . '/../../config/database.php';
 
-header('Content-Type: application/json');
+header('Content-Type: application/json; charset=UTF-8');
 
 $userId = (int)($_SESSION['user']['id'] ?? 0);
-if (!$userId) {
-    echo json_encode(['status' => 'error', 'message' => 'No autenticado']);
+if ($userId <= 0) {
+    echo json_encode(['ok' => false, 'no_leidas' => 0]);
     exit;
 }
 
 try {
-    // Obtener la última cita del usuario logueado
-    $stmt = $conexion->prepare("SELECT id, estado, fecha, hora FROM citas WHERE user_id = ? ORDER BY id DESC LIMIT 1");
-    $stmt->execute([$userId]);
-    $cita = $stmt->fetch(PDO::FETCH_ASSOC);
-
-    echo json_encode([
-        'status' => 'success',
-        'cita_id' => $cita['id'] ?? null,
-        'estado'  => $cita['estado'] ?? null,
-        'fecha'   => $cita['fecha'] ?? null
-    ]);
-} catch (Throwable $e) {
-    echo json_encode(['status' => 'error', 'message' => $e->getMessage()]);
+    $st = $conexion->prepare("SELECT COUNT(*) FROM notificaciones WHERE usuario_id = ? AND leida = 0");
+    $st->execute([$userId]);
+    echo json_encode(['ok' => true, 'no_leidas' => (int)$st->fetchColumn()]);
+} catch (Exception $e) {
+    echo json_encode(['ok' => false, 'no_leidas' => 0]);
 }
