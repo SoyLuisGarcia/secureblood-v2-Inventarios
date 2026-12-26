@@ -1,7 +1,7 @@
 <?php
 require_once "../middleware/auth.php";
 require_once "../config/database.php";
-require_once "../config/citas_estados.php";
+// Eliminado: citas_estados.php movido a _archivo_viejo
 citas_actualizar_estados($conexion);
 
 // Autocorrección de tablas según el esquema real de la Base de Datos
@@ -52,9 +52,9 @@ if (!empty($_SESSION['user'])) {
 // EXPULSIÓN AUTOMÁTICA DEL PERSONAL HOSPITALARIO DE LA VISTA DEL PACIENTE
 if (in_array($rolUser, ['admin', 'medico', 'doctor', 'laboratorio', 'recepcion'], true)) {
     if ($rolUser === 'laboratorio') {
-        header("Location: laboratorio.php");
+        header("Location: dashboard_admin.php");
     } elseif ($rolUser === 'recepcion') {
-        header("Location: citas_admin.php");
+        header("Location: dashboard_admin.php");
     } else {
         header("Location: dashboard_admin.php");
     }
@@ -332,11 +332,11 @@ require "layout/header_user.php";
         <h1>Hola, <?= e($uPrimerNom) ?></h1>
         <p>Bienvenido a tu expediente digital. Desde aquí puedes monitorear el inventario de sangre en tiempo real, agendar tus citas y medir tu impacto social.</p>
         <div class="cta">
-            <a class="btn-w" href="agendar.php">Agendar mi cita</a>
+            <a class="btn-w" href="inventario.php">Agendar mi cita</a>
             <?php if (!$esDonante): ?>
-                <a class="btn-o" href="donantes.php">Quiero ser donante</a>
+                <a class="btn-o" href="inventario.php">Quiero ser donante</a>
             <?php else: ?>
-                <a class="btn-o" href="mis_citas.php">Ver mis citas</a>
+                <a class="btn-o" href="inventario.php">Ver mis citas</a>
             <?php endif; ?>
         </div>
     </div>
@@ -361,7 +361,7 @@ require "layout/header_user.php";
     <p class="sec-sub">Últimos registros de citas agendadas en tu cuenta.</p>
     <div class="history-card-box">
         <?php if (!$historial): ?>
-            <p style="text-align:center;color:#64748b;padding:34px 10px">Aún no cuentas con citas registradas. <a href="agendar.php" style="color:var(--red);font-weight:700">Agenda tu primera cita</a>.</p>
+            <p style="text-align:center;color:#64748b;padding:34px 10px">Aún no cuentas con citas registradas. <a href="inventario.php" style="color:var(--red);font-weight:700">Agenda tu primera cita</a>.</p>
         <?php else: ?>
         <div style="overflow-x:auto">
             <table class="tw-modern">
@@ -384,7 +384,7 @@ require "layout/header_user.php";
                         <td><?= e($c['sede'] ?: 'Sede General') ?></td>
                         <td><span class="badge <?= $cls ?>"><?= e(ucfirst($c['estado'])) ?></span></td>
                         <td>
-                            <a href="mis_citas.php">
+                            <a href="inventario.php">
                                 Ver Folio 
                                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
                             </a>
@@ -460,7 +460,7 @@ require "layout/header_user.php";
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
                 <b>¡Alerta Sanitaria!</b> Tu tipo de sangre (<b><?= e($uTipo) ?></b>) se encuentra en nivel <b>CRÍTICO (<?= $inventario[$uTipo] ?? 0 ?> u)</b> en el inventario. Tu donación hoy es vital.
             </span>
-            <a href="agendar.php" class="btn-r" style="padding:8px 18px;font-size:13px;text-decoration:none">Agendar Cita Prioritaria</a>
+            <a href="inventario.php" class="btn-r" style="padding:8px 18px;font-size:13px;text-decoration:none">Agendar Cita Prioritaria</a>
         </div>
     <?php endif; ?>
 </section>

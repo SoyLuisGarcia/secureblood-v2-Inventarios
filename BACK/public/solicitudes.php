@@ -1,518 +1,402 @@
 <?php
-if (!function_exists('e')) {
-    function e($value) {
-        return htmlspecialchars((string)($value ?? ''), ENT_QUOTES, 'UTF-8');
-    }
-}
-
-require_once "../middleware/auth.php";
-require_once "../config/database.php";
-
-$rolUser = strtolower(trim($_SESSION['user']['rol'] ?? ($_SESSION['user']['permiso'] ?? 'usuario')));
-
-// ROLES PERMITIDOS PARA ACCEDER AL MÓDULO DE SOLICITUDES (NOM-253-SSA1-2012)
-if (!in_array($rolUser, ['admin', 'administrador', 'almacen', 'responsable_unidad', 'personal_unidad', 'consulta', 'medico', 'doctor', 'recepcion', 'quimico', 'laboratorio', 'analista'], true)) {
-    header("Location: dashboard_admin.php");
-    exit;
-}
-
-// MATRIZ DE PERMISOS GRANULARES SEGÚN NOM-253
-$esAdmin               = ($rolUser === 'admin');
-$esMedico              = in_array($rolUser, ['admin', 'medico', 'doctor'], true);
-$esRecepcion           = ($rolUser === 'recepcion');
-$esQuimico             = in_array($rolUser, ['admin', 'quimico', 'laboratorio', 'analista'], true);
-
-$puedeCrearSolicitud   = ($esAdmin || $esMedico || $esRecepcion);
-$puedeProcesarDespacho = ($esAdmin || $esQuimico);
-$puedeCancelar         = ($esAdmin || $esMedico || $esRecepcion);
-
+require_once __DIR__ . "/../middleware/auth.php";
+require_once __DIR__ . "/../config/database.php";
+require_once __DIR__ . "/../config/folios_helper.php";
+require_once __DIR__ . "/../config/notificaciones_helper.php";
 $db = $conexion;
-$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 
-// AUTO-REPARACIÓN PREVENTIVA DE TABLAS DE SOLICITUDES Y PRUEBAS CRUZADAS
-try {
-    $db->exec("CREATE TABLE IF NOT EXISTS solicitudes_transfusion (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        folio VARCHAR(50) NOT NULL,
-        solicitante_id INT NOT NULL,
-        solicitante_nombre VARCHAR(150) NOT NULL,
-        paciente_nombre VARCHAR(150) NOT NULL,
-        paciente_expediente VARCHAR(50) NOT NULL,
-        cama_piso VARCHAR(50) NOT NULL,
-        tipo_sangre VARCHAR(10) NOT NULL,
-        hemocomponente ENUM('Concentrado Eritrocitario', 'Plasma Fresco Congelado', 'Concentrado Plaquetario', 'Sangre Total') NOT NULL,
-        unidades_solicitadas INT NOT NULL DEFAULT 1,
-        unidades_despachadas INT NOT NULL DEFAULT 0,
-        prioridad ENUM('Normal', 'Urgente', 'Extrema Urgencia') NOT NULL DEFAULT 'Normal',
-        estado ENUM('pendiente', 'en_proceso', 'despachada', 'cancelada') NOT NULL DEFAULT 'pendiente',
-        diagnostico TEXT NULL,
-        creado_en DATETIME DEFAULT CURRENT_TIMESTAMP,
-        INDEX(tipo_sangre),
-        INDEX(estado)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+$usuarioId    = (int)($_SESSION['user_id'] ?? ($_SESSION['user']['id'] ?? 0));
+$unidadSesion = (int)($_SESSION['unidad_id'] ?? ($_SESSION['user']['unidad_id'] ?? 0));
+$rolActual    = strtolower(trim($_SESSION['rol'] ?? ($_SESSION['user']['rol'] ?? '')));
+$esAlmacenOAdmin = in_array($rolActual, ['admin', 'administrador', 'almacen'], true);
 
-    $db->exec("CREATE TABLE IF NOT EXISTS pruebas_cruzadas (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        solicitud_id INT NOT NULL,
-        bolsa_codigo VARCHAR(100) NOT NULL,
-        realizado_por VARCHAR(150) NOT NULL,
-        resultado ENUM('compatible', 'incompatible') NOT NULL,
-        observaciones TEXT NULL,
-        fecha DATETIME DEFAULT CURRENT_TIMESTAMP,
-        INDEX(solicitud_id)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-} catch (Throwable $ex) {}
+$msgOk = '';
+$msgErr = '';
 
-if (empty($_SESSION['csrf'])) { 
-    $_SESSION['csrf'] = bin2hex(random_bytes(16)); 
-}
-
-/* ---------- PROCESAMIENTO DE ACCIONES CON VALIDACIÓN BACKEND ---------- */
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $accion = $_POST['accion'] ?? '';
 
-    if (!hash_equals($_SESSION['csrf'], $_POST['token'] ?? '')) {
-        $_SESSION['flash'] = ['err', 'La sesión de seguridad expiró. Intente nuevamente.'];
-    } elseif ($accion === 'crear_solicitud') {
-        if (!$puedeCrearSolicitud) {
-            $_SESSION['flash'] = ['err', 'Acceso denegado: Solo el Personal Médico, Recepción y Administradores pueden registrar solicitudes de transfusión (NOM-253).'];
-        } else {
-            $paciente   = trim($_POST['paciente_nombre'] ?? '');
-            $expediente = trim($_POST['paciente_expediente'] ?? '');
-            $cama       = trim($_POST['cama_piso'] ?? '');
-            $tipoSangre = trim($_POST['tipo_sangre'] ?? '');
-            $componente = trim($_POST['hemocomponente'] ?? '');
-            $unidades   = max(1, (int)($_POST['unidades_solicitadas'] ?? 1));
-            $prioridad  = trim($_POST['prioridad'] ?? 'Normal');
-            $diag       = trim($_POST['diagnostico'] ?? '');
+    // 1. Crear solicitud con múltiples insumos (solo unidades)
+    if ($accion === 'crear_solicitud') {
+        $unidadId   = $unidadSesion > 0 ? $unidadSesion : (int)($_POST['unidad_id'] ?? 0);
+        $insumosArr = $_POST['insumo_id'] ?? [];
+        $cantsArr   = $_POST['cantidad'] ?? [];
+        $obs        = trim($_POST['observaciones'] ?? '');
 
-            if (!empty($paciente) && !empty($expediente) && !empty($tipoSangre) && !empty($componente)) {
-                $folio = "SOL-TR-" . date('Ymd') . "-" . rand(100, 999);
-                $stIns = $db->prepare("INSERT INTO solicitudes_transfusion 
-                    (folio, solicitante_id, solicitante_nombre, paciente_nombre, paciente_expediente, cama_piso, tipo_sangre, hemocomponente, unidades_solicitadas, prioridad, diagnostico) 
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
-                $stIns->execute([
-                    $folio,
-                    $_SESSION['user']['id'] ?? 0,
-                    $_SESSION['user']['nombre'] ?? 'Personal Autorizado',
-                    $paciente,
-                    $expediente,
-                    $cama,
-                    $tipoSangre,
-                    $componente,
-                    $unidades,
-                    $prioridad,
-                    $diag
-                ]);
-
-                $_SESSION['flash'] = ['ok', 'Solicitud de transfusión registrada correctamente con Folio: ' . $folio];
-            } else {
-                $_SESSION['flash'] = ['err', 'Por favor complete todos los campos obligatorios de la solicitud.'];
+        $items = [];
+        for ($i = 0; $i < count($insumosArr); $i++) {
+            $iid = (int)($insumosArr[$i] ?? 0);
+            $cnt = max(0, (int)($cantsArr[$i] ?? 0));
+            if ($iid > 0 && $cnt > 0) {
+                $items[] = ['insumo_id' => $iid, 'cantidad' => $cnt];
             }
         }
-    } elseif ($accion === 'despachar_unidad') {
-        if (!$puedeProcesarDespacho) {
-            $_SESSION['flash'] = ['err', 'Acceso denegado: El procesamiento de Pruebas Cruzadas de compatibilidad y Despacho de bolsas es de uso exclusivo del Químico/Laboratorio (NOM-253).'];
+
+        if ($unidadId <= 0 || empty($items)) {
+            $msgErr = 'Selecciona tu unidad y agrega al menos un insumo con cantidad mayor a 0.';
         } else {
-            $solId     = (int)($_POST['solicitud_id'] ?? 0);
-            $bolsaCod  = trim($_POST['bolsa_codigo'] ?? '');
-            $resCompat = trim($_POST['resultado_compatibilidad'] ?? 'compatible');
-            $obs       = trim($_POST['observaciones'] ?? '');
-            $quimico   = $_SESSION['user']['nombre'] ?? 'Químico / Analista';
+            try {
+                $folioSol = generarFolioRaiz($db, 'SOL');
+                $db->beginTransaction();
 
-            if ($solId > 0 && !empty($bolsaCod)) {
-                if ($resCompat === 'incompatible') {
-                    $_SESSION['flash'] = ['err', 'Atención: No se puede despachar la bolsa debido a incompatibilidad en la Prueba Cruzada.'];
-                } else {
+                $st = $db->prepare("
+                    INSERT INTO solicitudes (folio, unidad_solicitante_id, usuario_id, estado, observaciones)
+                    VALUES (?, ?, ?, 'pendiente', ?)
+                ");
+                $st->execute([$folioSol, $unidadId, $usuarioId ?: null, $obs]);
+                $solId = (int)$db->lastInsertId();
+
+                $stDet = $db->prepare("
+                    INSERT INTO solicitud_detalles (solicitud_id, insumo_id, cantidad_solicitada)
+                    VALUES (?, ?, ?)
+                ");
+                foreach ($items as $it) {
                     try {
-                        $db->beginTransaction();
-
-                        // 1. Registrar Prueba Cruzada exitosa
-                        $stPC = $db->prepare("INSERT INTO pruebas_cruzadas (solicitud_id, bolsa_codigo, realizado_por, resultado, observaciones) VALUES (?, ?, ?, 'compatible', ?)");
-                        $stPC->execute([$solId, $bolsaCod, $quimico, $obs]);
-
-                        // 2. Actualizar unidades despachadas
-                        $stSol = $db->prepare("SELECT unidades_solicitadas, unidades_despachadas FROM solicitudes_transfusion WHERE id = ?");
-                        $stSol->execute([$solId]);
-                        $solData = $stSol->fetch(PDO::FETCH_ASSOC);
-
-                        $nuevasDespachadas = $solData['unidades_despachadas'] + 1;
-                        $nuevoEstado = ($nuevasDespachadas >= $solData['unidades_solicitadas']) ? 'despachada' : 'en_proceso';
-
-                        $stUpSol = $db->prepare("UPDATE solicitudes_transfusion SET unidades_despachadas = ?, estado = ? WHERE id = ?");
-                        $stUpSol->execute([$nuevasDespachadas, $nuevoEstado, $solId]);
-
-                        $db->commit();
-                        $_SESSION['flash'] = ['ok', 'Unidad despachada exitosamente tras verificar Prueba Cruzada compatible por ' . e($quimico) . '.'];
-                    } catch (Throwable $ex) {
-                        if ($db->inTransaction()) $db->rollBack();
-                        $_SESSION['flash'] = ['err', 'Error al procesar el despacho: ' . $ex->getMessage()];
+                        $stDet->execute([$solId, $it['insumo_id'], $it['cantidad']]);
+                    } catch (Exception $eDet) {
+                        // Si solicitud_detalles tiene otro esquema, continuamos sin romper la cabecera
                     }
                 }
-            }
-        }
-    } elseif ($accion === 'cancelar_solicitud') {
-        if (!$puedeCancelar) {
-            $_SESSION['flash'] = ['err', 'Acceso denegado: No tienes permisos para cancelar solicitudes de transfusión.'];
-        } else {
-            $solId = (int)($_POST['solicitud_id'] ?? 0);
-            if ($solId > 0) {
-                $stCanc = $db->prepare("UPDATE solicitudes_transfusion SET estado = 'cancelada' WHERE id = ?");
-                $stCanc->execute([$solId]);
-                $_SESSION['flash'] = ['ok', 'La solicitud de transfusión fue cancelada.'];
+
+                $db->commit();
+
+                if (function_exists('crearNotificacion')) {
+                    try {
+                        crearNotificacion($db, 'almacen', "Nueva solicitud {$folioSol} con " . count($items) . " insumo(s) pendiente de revisión.");
+                    } catch (Exception $ne) {}
+                }
+
+                $msgOk = "Solicitud {$folioSol} enviada a Almacén (" . count($items) . " insumo(s)).";
+            } catch (Exception $e) {
+                if ($db->inTransaction()) $db->rollBack();
+                $msgErr = 'No se pudo guardar la solicitud: ' . $e->getMessage();
             }
         }
     }
 
-    header("Location: solicitudes.php");
-    exit;
+    // 2. Aprobar / Rechazar / Pasar a Envío (solo Almacén / Admin)
+    if ($esAlmacenOAdmin && in_array($accion, ['aprobar', 'rechazar', 'enviar'], true)) {
+        $solId = (int)($_POST['solicitud_id'] ?? 0);
+        if ($solId > 0) {
+            try {
+                $stGet = $db->prepare("SELECT id, folio, unidad_solicitante_id FROM solicitudes WHERE id = ? LIMIT 1");
+                $stGet->execute([$solId]);
+                $solRow = $stGet->fetch(PDO::FETCH_ASSOC);
+
+                if ($solRow) {
+                    $nuevoEstado = $accion === 'aprobar' ? 'autorizada' : ($accion === 'rechazar' ? 'rechazada' : 'en_envio');
+                    $stUpd = $db->prepare("UPDATE solicitudes SET estado = ? WHERE id = ?");
+                    $stUpd->execute([$nuevoEstado, $solId]);
+
+                    $folio = $solRow['folio'];
+                    if (function_exists('crearNotificacion')) {
+                        try {
+                            $txt = $accion === 'aprobar'
+                                ? "Tu solicitud {$folio} fue aprobada y está lista para surtirse."
+                                : ($accion === 'rechazar'
+                                    ? "Tu solicitud {$folio} fue rechazada por Almacén."
+                                    : "Tu solicitud {$folio} está en proceso de envío.");
+                            crearNotificacion($db, 'unidad', $txt, (int)$solRow['unidad_solicitante_id']);
+                        } catch (Exception $ne) {}
+                    }
+
+                    if ($accion === 'enviar') {
+                        $raiz = extraerRaizFolio((string)$folio);
+                        header("Location: envios.php?folio=" . urlencode($raiz));
+                        exit;
+                    }
+
+                    $msgOk = "Solicitud {$folio} actualizada a: " . strtoupper(str_replace('_', ' ', $nuevoEstado)) . ".";
+                }
+            } catch (Exception $e) {
+                $msgErr = 'Error al actualizar estado: ' . $e->getMessage();
+            }
+        }
+    }
 }
 
-/* ---------- CONSULTA DE SOLICITUDES Y STOCK DISPONIBLE ---------- */
-$solicitudes = $db->query("SELECT * FROM solicitudes_transfusion ORDER BY FIELD(prioridad, 'Extrema Urgencia', 'Urgente', 'Normal'), creado_en DESC")->fetchAll(PDO::FETCH_ASSOC);
+$unidades = [];
+$insumos = [];
+try {
+    $unidades = $db->query("SELECT id, nombre FROM unidades ORDER BY id ASC")->fetchAll(PDO::FETCH_ASSOC);
+    $insumos  = $db->query("SELECT id, clave, nombre, unidad_medida FROM insumos WHERE activo = 1 ORDER BY nombre ASC")->fetchAll(PDO::FETCH_ASSOC);
+} catch (Exception $e) {}
 
-$cntPendientes = 0; $cntUrgentes = 0; $cntDespachadas = 0;
-foreach ($solicitudes as $s) {
-    if ($s['estado'] === 'pendiente') $cntPendientes++;
-    if ($s['estado'] === 'despachada') $cntDespachadas++;
-    if ($s['prioridad'] !== 'Normal' && $s['estado'] !== 'despachada' && $s['estado'] !== 'cancelada') $cntUrgentes++;
+$solicitudes = [];
+$detallesPorSol = [];
+$cntPend = 0; $cntAut = 0; $cntEnv = 0;
+
+try {
+    $sql = "
+        SELECT s.*, u.nombre AS unidad_nombre
+        FROM solicitudes s
+        LEFT JOIN unidades u ON u.id = s.unidad_solicitante_id
+    ";
+    $params = [];
+    if (!$esAlmacenOAdmin && $unidadSesion > 0) {
+        $sql .= " WHERE s.unidad_solicitante_id = ?";
+        $params[] = $unidadSesion;
+    }
+    $sql .= " ORDER BY s.id DESC LIMIT 100";
+
+    $stList = $db->prepare($sql);
+    $stList->execute($params);
+    $solicitudes = $stList->fetchAll(PDO::FETCH_ASSOC);
+
+    foreach ($solicitudes as $r) {
+        $est = strtolower((string)($r['estado'] ?? ''));
+        if ($est === 'pendiente') $cntPend++;
+        elseif ($est === 'autorizada') $cntAut++;
+        elseif (in_array($est, ['en_envio', 'parcial', 'surtida'], true)) $cntEnv++;
+    }
+
+    // Cargar detalles si existe la tabla solicitud_detalles
+    try {
+        $ids = array_column($solicitudes, 'id');
+        if (!empty($ids)) {
+            $in = implode(',', array_fill(0, count($ids), '?'));
+            $stD = $db->prepare("
+                SELECT d.solicitud_id, d.cantidad_solicitada, i.clave, i.nombre, i.unidad_medida
+                FROM solicitud_detalles d
+                LEFT JOIN insumos i ON i.id = d.insumo_id
+                WHERE d.solicitud_id IN ($in)
+            ");
+            $stD->execute($ids);
+            foreach ($stD->fetchAll(PDO::FETCH_ASSOC) as $d) {
+                $detallesPorSol[(int)$d['solicitud_id']][] = $d;
+            }
+        }
+    } catch (Exception $eDet) {}
+} catch (Exception $e) {
+    $msgErr = $msgErr ?: ('No se pudo consultar solicitudes: ' . $e->getMessage());
 }
 
-$flash = $_SESSION['flash'] ?? null;
-unset($_SESSION['flash']);
-
-$pageTitle = "Solicitudes de Insumos";
+$pageTitle = $esAlmacenOAdmin ? "Bandeja de Solicitudes" : "Mis Solicitudes de Insumos";
+$pageSub   = $esAlmacenOAdmin
+    ? "Revisión, aprobación y envío de peticiones de las unidades"
+    : "Solicita múltiples insumos con un solo folio SOL-XXX-AAAA";
 $active    = "solicitudes";
-require "layout/header.php";
+require_once __DIR__ . "/layout/header.php";
 ?>
 
 <style>
-.sol-container { max-width: 1440px; margin: 20px auto 40px; padding: 0 16px; }
-
-.panel-box { background: #ffffff; border-radius: 20px; padding: 22px 28px; border: 1px solid #e2e8f0; margin-bottom: 20px; box-shadow: 0 4px 18px rgba(0,0,0,0.03); }
-.head-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; }
-.head-row h1 { font-size: 23px; font-weight: 800; color: #0f172a; margin: 0; }
-.head-row p { font-size: 13.5px; color: #64748b; margin: 4px 0 0; }
-
-.btn-new-sol { background: linear-gradient(135deg, #0284c7, #0369a1); color: #fff; border: none; padding: 11px 20px; border-radius: 12px; font-size: 13.5px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; transition: .2s; box-shadow: 0 4px 12px rgba(2,132,199,0.25); }
-.btn-new-sol:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(2,132,199,0.35); }
-
-.metrics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 20px; }
-.metric-card { background: #fff; border-radius: 16px; padding: 18px 20px; border: 1.5px solid #e2e8f0; display: flex; align-items: center; gap: 16px; box-shadow: 0 2px 10px rgba(0,0,0,0.02); }
-.metric-icon { width: 46px; height: 46px; border-radius: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-.metric-val { font-size: 22px; font-weight: 800; color: #0f172a; line-height: 1; }
-.metric-lbl { font-size: 12px; font-weight: 700; color: #64748b; text-transform: uppercase; margin-top: 4px; }
-
-.table-card { background: #ffffff; border-radius: 20px; border: 1px solid #e2e8f0; box-shadow: 0 4px 24px rgba(0,0,0,0.04); overflow: hidden; }
-.table-responsive { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
-
-.tb-clean { width: 100%; border-collapse: collapse; font-size: 13.5px; text-align: left; min-width: 1000px; }
-.tb-clean th { background: #f8fafc; padding: 15px 16px; font-size: 11px; font-weight: 800; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1.5px solid #e2e8f0; white-space: nowrap; }
-.tb-clean td { padding: 16px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; color: #334155; }
-.tb-clean tr:hover td { background: #f8fafc; }
-
-.folio-tag { font-family: monospace; font-size: 12px; font-weight: 800; color: #0369a1; background: #e0f2fe; padding: 4px 10px; border-radius: 12px; border: 1px solid #bae6fd; }
-
-.prio-badge { display: inline-block; padding: 4px 10px; border-radius: 20px; font-size: 11px; font-weight: 800; text-transform: uppercase; }
-.prio-badge.Normal { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }
-.prio-badge.Urgente { background: #fff7ed; color: #c2410c; border: 1px solid #fed7aa; }
-.prio-badge.Extrema-Urgencia { background: #fef2f2; color: #dc2626; border: 1px solid #fca5a5; }
-
-.btn-mini { padding: 7px 12px; border-radius: 8px; font-size: 12px; font-weight: 800; border: none; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; transition: all .2s; }
-.btn-mini.dispatch { background: linear-gradient(135deg, #10b981, #059669); color: #fff; }
-.btn-mini.cancel { background: #fef2f2; color: #dc2626; border: 1px solid #fca5a5; }
-
-.modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15, 23, 42, 0.75); backdrop-filter: blur(4px); z-index: 9999; display: none; align-items: center; justify-content: center; padding: 20px; }
-.modal-card { background: #fff; border-radius: 24px; max-width: 600px; width: 100%; padding: 24px; position: relative; max-height: 90vh; overflow-y: auto; }
-.modal-close { position: absolute; top: 16px; right: 16px; background: #f1f5f9; border: none; width: 34px; height: 34px; border-radius: 50%; cursor: pointer; font-weight: 800; }
+.sol-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-bottom:18px}
+.sol-kpi{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:16px 18px;display:flex;align-items:center;gap:14px;box-shadow:0 2px 10px rgba(15,23,42,.03)}
+.sol-kpi-num{font-size:24px;font-weight:700;color:#0f172a;line-height:1.1}
+.sol-kpi-lbl{font-size:12px;color:#64748b;text-transform:uppercase;letter-spacing:.3px;margin-top:2px}
+.sol-ic{width:42px;height:42px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.sol-bar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px}
+.sol-btn{display:inline-flex;align-items:center;gap:6px;background:#0891b2;color:#fff;border:none;border-radius:10px;padding:9px 15px;font-size:13px;font-weight:600;cursor:pointer;text-decoration:none}
+.sol-btn:hover{background:#0e7490}
+.sol-btn-sm{padding:6px 10px;font-size:12px;border-radius:8px;border:none;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:4px}
+.sol-btn-ok{background:#16a34a;color:#fff}
+.sol-btn-no{background:#dc2626;color:#fff}
+.sol-btn-env{background:#0284c7;color:#fff}
+.sol-card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden;box-shadow:0 2px 10px rgba(15,23,42,.03)}
+.sol-tbl{width:100%;border-collapse:collapse;font-size:13.5px}
+.sol-tbl th{text-align:left;padding:12px 14px;background:#f8fafc;color:#475569;font-size:12px;text-transform:uppercase;border-bottom:1px solid #e2e8f0}
+.sol-tbl td{padding:11px 14px;border-bottom:1px solid #f1f5f9;color:#1e293b;vertical-align:top}
+.sol-badge{display:inline-flex;padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:600}
+.st-pendiente{background:#fef3c7;color:#92400e}
+.st-autorizada{background:#e0f2fe;color:#0369a1}
+.st-en_envio,.st-parcial{background:#ede9fe;color:#6d28d9}
+.st-surtida{background:#dcfce7;color:#166534}
+.st-rechazada,.st-cancelada{background:#fee2e2;color:#991b1b}
+.sol-det-list{margin:0;padding-left:16px;font-size:12.5px;color:#334155}
+.sol-modal-bg{display:none;position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:2000;align-items:center;justify-content:center;padding:16px}
+.sol-modal-bg.open{display:flex}
+.sol-modal{background:#fff;border-radius:14px;width:100%;max-width:560px;overflow:hidden;box-shadow:0 20px 50px rgba(15,23,42,.25)}
+.sol-modal-hd{background:#0891b2;color:#fff;padding:15px 20px;display:flex;justify-content:space-between;align-items:center;font-weight:700}
+.sol-modal-bd{padding:20px;max-height:80vh;overflow-y:auto}
+.sol-field{margin-bottom:14px}
+.sol-field label{display:block;font-size:12.5px;font-weight:600;color:#334155;margin-bottom:5px}
+.sol-field input,.sol-field select,.sol-field textarea{width:100%;padding:9px 12px;border:1px solid #cbd5e1;border-radius:9px;font-size:13.5px;outline:none}
+.sol-item-row{display:grid;grid-template-columns:1fr 90px 36px;gap:8px;margin-bottom:8px;align-items:center}
+.sol-rm-btn{width:34px;height:34px;border:1px solid #fecaca;background:#fef2f2;color:#dc2626;border-radius:8px;cursor:pointer;font-weight:700}
 </style>
 
-<div class="sol-container">
+<?php if ($msgOk): ?>
+    <div style="background:#dcfce7;color:#166534;border:1px solid #bbf7d0;padding:12px 16px;border-radius:10px;margin-bottom:14px;font-size:13.5px;"><?= e($msgOk) ?></div>
+<?php endif; ?>
+<?php if ($msgErr): ?>
+    <div style="background:#fee2e2;color:#991b1b;border:1px solid #fecaca;padding:12px 16px;border-radius:10px;margin-bottom:14px;font-size:13.5px;"><?= e($msgErr) ?></div>
+<?php endif; ?>
 
-    <!-- PANEL ENCABEZADO -->
-    <div class="panel-box">
-        <div class="head-row">
-            <div>
-                <h1>Gestión de Solicitudes de Insumos</h1>
-                <p>Recepción de peticiones de Unidades Hospitalarias para la gestión de insumos médicos.</p>
-            </div>
-            <div>
-                <?php if ($puedeCrearSolicitud): ?>
-                    <button type="button" class="btn-new-sol" onclick="abrirModalSolicitud()">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                        Nueva Solicitud de Transfusión
-                    </button>
-                <?php endif; ?>
-            </div>
+<div class="sol-kpis">
+    <div class="sol-kpi">
+        <div class="sol-ic" style="background:#fef3c7;color:#d97706;">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
         </div>
+        <div><div class="sol-kpi-num"><?= $cntPend ?></div><div class="sol-kpi-lbl">Pendientes</div></div>
     </div>
-
-    <!-- TARJETAS DE MÉTRICAS -->
-    <div class="metrics-grid">
-        <div class="metric-card">
-            <div class="metric-icon" style="background:#f0f9ff; color:#0284c7;">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-            </div>
-            <div>
-                <div class="metric-val"><?= $cntPendientes ?></div>
-                <div class="metric-lbl">Solicitudes Pendientes</div>
-            </div>
+    <div class="sol-kpi">
+        <div class="sol-ic" style="background:#e0f2fe;color:#0284c7;">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
         </div>
-
-        <div class="metric-card">
-            <div class="metric-icon" style="background:#fef2f2; color:#dc2626;">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-            </div>
-            <div>
-                <div class="metric-val"><?= $cntUrgentes ?></div>
-                <div class="metric-lbl">Soliccitudes Pendientes</div>
-            </div>
-        </div>
-
-        <div class="metric-card">
-            <div class="metric-icon" style="background:#dcfce7; color:#15803d;">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-            </div>
-            <div>
-                <div class="metric-val"><?= $cntDespachadas ?></div>
-                <div class="metric-lbl">Solicitudes Atendidas</div>
-            </div>
-        </div>
+        <div><div class="sol-kpi-num"><?= $cntAut ?></div><div class="sol-kpi-lbl">Aprobadas</div></div>
     </div>
+    <div class="sol-kpi">
+        <div class="sol-ic" style="background:#dcfce7;color:#16a34a;">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
+        </div>
+        <div><div class="sol-kpi-num"><?= $cntEnv ?></div><div class="sol-kpi-lbl">En envío / surtidas</div></div>
+    </div>
+</div>
 
-    <?php if ($flash): ?>
-        <div class="alert <?= $flash[0] ?>" style="margin-bottom:20px"><?= e($flash[1]) ?></div>
-    <?php endif; ?>
-
-    <!-- TABLA DE SOLICITUDES -->
-    <div class="table-card">
-        <?php if (!$solicitudes): ?>
-            <div style="padding:40px;text-align:center;color:#64748b">No hay solicitudes atendidas actualmente.</div>
+<div class="sol-bar">
+    <div style="font-size:13.5px;color:#475569;">
+        <?php if ($esAlmacenOAdmin): ?>
+            Aprueba o rechaza las solicitudes recibidas de las unidades y pásalas a distribución con su mismo folio.
         <?php else: ?>
-        <div class="table-responsive">
-            <table class="tb-clean">
+            Pide varios insumos en un solo folio <strong>SOL-XXX-<?= date('Y') ?></strong>.
+        <?php endif; ?>
+    </div>
+    <?php if (!$esAlmacenOAdmin): ?>
+        <button type="button" class="sol-btn" onclick="document.getElementById('modalSol').classList.add('open')">
+            + Nueva solicitud
+        </button>
+    <?php endif; ?>
+</div>
+
+<div class="sol-card">
+    <?php if (empty($solicitudes)): ?>
+        <div style="padding:36px 20px;text-align:center;color:#64748b;font-size:14px;">Aún no hay solicitudes registradas.</div>
+    <?php else: ?>
+        <div style="overflow-x:auto">
+            <table class="sol-tbl">
                 <thead>
                     <tr>
-                        <th>FOLIO</th>
-                        <th>PACIENTE / EXPEDIENTE</th>
-                        <th>UBICACIÓN</th>
-                        <th>REQUERIMIENTO</th>
-                        <th>PRIORIDAD</th>
-                        <th>ESTADO</th>
-                        <th>SOLICITANTE</th>
-                        <th>ACCIONES</th>
+                        <th>Folio</th>
+                        <th>Unidad</th>
+                        <th>Insumos solicitados</th>
+                        <th>Fecha</th>
+                        <th>Estado</th>
+                        <th>Acciones</th>
                     </tr>
                 </thead>
                 <tbody>
-                <?php foreach ($solicitudes as $s): 
-                    $prioClase = str_replace(' ', '-', $s['prioridad']);
-                ?>
-                    <tr>
-                        <td><span class="folio-tag"><?= e($s['folio']) ?></span></td>
-                        <td>
-                            <b style="color:#0f172a; font-size:14px;"><?= e($s['paciente_nombre']) ?></b><br>
-                            <small style="color:#64748b;">Exp: <?= e($s['paciente_expediente']) ?></small>
-                        </td>
-                        <td><b><?= e($s['cama_piso']) ?></b></td>
-                        <td>
-                            <b style="color:#dc2626;"><?= e($s['hemocomponente']) ?></b><br>
-                            <small style="color:#0f172a; font-weight:700;">
-                                Grupo: <?= e($s['tipo_sangre']) ?> | Req: <?= $s['unidades_solicitadas'] ?> (Atendidas: <?= $s['unidades_despachadas'] ?>)
-                            </small>
-                        </td>
-                        <td>
-                            <span class="prio-badge <?= $prioClase ?>"><?= e($s['prioridad']) ?></span>
-                        </td>
-                        <td>
-                            <b style="color:<?= $s['estado'] === 'despachada' ? '#16a34a' : ($s['estado'] === 'cancelada' ? '#94a3b8' : '#ea580c') ?>;">
-                                <?= e(ucfirst(str_replace('_', ' ', $s['estado']))) ?>
-                            </b>
-                        </td>
-                        <td><small style="color:#475569; font-weight:600;"><?= e($s['solicitante_nombre']) ?></small></td>
-                        <td>
-                            <?php if ($s['estado'] !== 'despachada' && $s['estado'] !== 'cancelada'): ?>
-                                <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                                    <?php if ($puedeProcesarDespacho): ?>
-                                        <button type="button" class="btn-mini dispatch" onclick='abrirModalDespacho(<?= json_encode($s) ?>)'>
-                                            Prueba Cruzada / Despachar
-                                        </button>
-                                    <?php endif; ?>
-
-                                    <?php if ($puedeCancelar): ?>
-                                        <form method="POST" style="margin:0" onsubmit="return confirm('¿Cancelar esta solicitud de transfusión?')">
-                                            <input type="hidden" name="token" value="<?= e($_SESSION['csrf']) ?>">
-                                            <input type="hidden" name="accion" value="cancelar_solicitud">
-                                            <input type="hidden" name="solicitud_id" value="<?= $s['id'] ?>">
-                                            <button type="submit" class="btn-mini cancel">Cancelar</button>
+                    <?php foreach ($solicitudes as $s):
+                        $sid   = (int)$s['id'];
+                        $est   = strtolower((string)($s['estado'] ?? 'pendiente'));
+                        $raiz  = extraerRaizFolio((string)$s['folio']);
+                        $dets  = $detallesPorSol[$sid] ?? [];
+                    ?>
+                        <tr>
+                            <td><strong><?= e($s['folio']) ?></strong></td>
+                            <td><?= e($s['unidad_nombre'] ?: 'Unidad') ?></td>
+                            <td>
+                                <?php if (!empty($dets)): ?>
+                                    <ul class="sol-det-list">
+                                        <?php foreach ($dets as $d): ?>
+                                            <li><?= e(($d['nombre'] ?? $d['clave'] ?? 'Insumo')) ?>: <strong><?= (int)$d['cantidad_solicitada'] ?></strong></li>
+                                        <?php endforeach; ?>
+                                    </ul>
+                                <?php else: ?>
+                                    <span style="color:#64748b;font-size:12.5px;"><?= e($s['observaciones'] ?: '—') ?></span>
+                                <?php endif; ?>
+                            </td>
+                            <td style="font-size:12.5px;color:#475569;"><?= e($s['created_at'] ?? $s['fecha'] ?? '—') ?></td>
+                            <td><span class="sol-badge st-<?= e($est) ?>"><?= e(ucfirst(str_replace('_', ' ', $est))) ?></span></td>
+                            <td>
+                                <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+                                    <?php if ($esAlmacenOAdmin && $est === 'pendiente'): ?>
+                                        <form method="POST" style="margin:0">
+                                            <input type="hidden" name="accion" value="aprobar">
+                                            <input type="hidden" name="solicitud_id" value="<?= $sid ?>">
+                                            <button type="submit" class="sol-btn-sm sol-btn-ok">Aprobar</button>
+                                        </form>
+                                        <form method="POST" style="margin:0">
+                                            <input type="hidden" name="accion" value="rechazar">
+                                            <input type="hidden" name="solicitud_id" value="<?= $sid ?>">
+                                            <button type="submit" class="sol-btn-sm sol-btn-no">Rechazar</button>
+                                        </form>
+                                    <?php elseif ($esAlmacenOAdmin && $est === 'autorizada'): ?>
+                                        <form method="POST" style="margin:0">
+                                            <input type="hidden" name="accion" value="enviar">
+                                            <input type="hidden" name="solicitud_id" value="<?= $sid ?>">
+                                            <button type="submit" class="sol-btn-sm sol-btn-env">Enviar</button>
                                         </form>
                                     <?php endif; ?>
-
-                                    <?php if (!$puedeProcesarDespacho && !$puedeCancelar): ?>
-                                        <span style="color:#94a3b8; font-size:12px;">En Espera de Laboratorio</span>
-                                    <?php endif; ?>
+                                    <a href="recepciones.php?folio=<?= urlencode($raiz) ?>" style="color:#0284c7;font-weight:600;text-decoration:none;font-size:12px;">Trazabilidad</a>
                                 </div>
-                            <?php else: ?>
-                                <span style="color:#94a3b8; font-size:12px;">Completado</span>
-                            <?php endif; ?>
-                        </td>
-                    </tr>
-                <?php endforeach; ?>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
                 </tbody>
             </table>
         </div>
-        <?php endif; ?>
-    </div>
-
+    <?php endif; ?>
 </div>
 
-<!-- MODAL: NUEVA SOLICITUD DE TRANSFUSIÓN (MÉDICO, RECEPCIÓN Y ADMIN) -->
-<?php if ($puedeCrearSolicitud): ?>
-<div class="modal-overlay" id="modalSolicitud">
-    <div class="modal-card">
-        <button type="button" class="modal-close" onclick="cerrarModalSolicitud()">✕</button>
-        <h3 style="margin:0 0 16px; font-size:18px; color:#0f172a; font-weight:800;">Nueva Solicitud de Transfusión</h3>
-        
-        <form method="POST">
-            <input type="hidden" name="token" value="<?= e($_SESSION['csrf']) ?>">
+<?php if (!$esAlmacenOAdmin): ?>
+<div class="sol-modal-bg" id="modalSol">
+    <div class="sol-modal">
+        <div class="sol-modal-hd">
+            <span>Nueva Solicitud de Insumos</span>
+            <button type="button" onclick="document.getElementById('modalSol').classList.remove('open')" style="background:none;border:none;color:#fff;font-size:20px;cursor:pointer;">&times;</button>
+        </div>
+        <form method="POST" class="sol-modal-bd">
             <input type="hidden" name="accion" value="crear_solicitud">
-
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">
-                <div>
-                    <label style="display:block; font-size:12px; font-weight:800; color:#0f172a; margin-bottom:4px;">Nombre del Paciente *</label>
-                    <input type="text" name="paciente_nombre" style="width:100%; border:1.5px solid #cbd5e1; border-radius:10px; padding:8px 12px; font-size:13px;" required>
-                </div>
-                <div>
-                    <label style="display:block; font-size:12px; font-weight:800; color:#0f172a; margin-bottom:4px;">No. Expediente *</label>
-                    <input type="text" name="paciente_expediente" style="width:100%; border:1.5px solid #cbd5e1; border-radius:10px; padding:8px 12px; font-size:13px;" required>
-                </div>
-            </div>
-
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">
-                <div>
-                    <label style="display:block; font-size:12px; font-weight:800; color:#0f172a; margin-bottom:4px;">Cama / Piso / Área *</label>
-                    <input type="text" name="cama_piso" placeholder="Ej. Quirófano 2 / Cama 402" style="width:100%; border:1.5px solid #cbd5e1; border-radius:10px; padding:8px 12px; font-size:13px;" required>
-                </div>
-                <div>
-                    <label style="display:block; font-size:12px; font-weight:800; color:#0f172a; margin-bottom:4px;">Grupo Sanguíneo Requerido *</label>
-                    <select name="tipo_sangre" style="width:100%; border:1.5px solid #cbd5e1; border-radius:10px; padding:8px 12px; font-size:13px;" required>
-                        <option value="">Seleccione...</option>
-                        <option value="O+">O Positivo (O+)</option>
-                        <option value="O-">O Negativo (O-)</option>
-                        <option value="A+">A Positivo (A+)</option>
-                        <option value="A-">A Negativo (A-)</option>
-                        <option value="B+">B Positivo (B+)</option>
-                        <option value="B-">B Negativo (B-)</option>
-                        <option value="AB+">AB Positivo (AB+)</option>
-                        <option value="AB-">AB Negativo (AB-)</option>
+            <?php if ($unidadSesion <= 0): ?>
+                <div class="sol-field">
+                    <label>Unidad Hospitalaria</label>
+                    <select name="unidad_id" required>
+                        <option value="">Selecciona...</option>
+                        <?php foreach ($unidades as $u): ?>
+                            <option value="<?= (int)$u['id'] ?>"><?= e($u['nombre']) ?></option>
+                        <?php endforeach; ?>
                     </select>
                 </div>
-            </div>
+            <?php endif; ?>
 
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">
-                <div>
-                    <label style="display:block; font-size:12px; font-weight:800; color:#0f172a; margin-bottom:4px;">Hemocomponente *</label>
-                    <select name="hemocomponente" style="width:100%; border:1.5px solid #cbd5e1; border-radius:10px; padding:8px 12px; font-size:13px;" required>
-                        <option value="Concentrado Eritrocitario">Concentrado Eritrocitario</option>
-                        <option value="Plasma Fresco Congelado">Plasma Fresco Congelado</option>
-                        <option value="Concentrado Plaquetario">Concentrado Plaquetario</option>
-                        <option value="Sangre Total">Sangre Total</option>
-                    </select>
+            <div class="sol-field">
+                <label>Insumos solicitados</label>
+                <div id="listaInsumosSol">
+                    <div class="sol-item-row">
+                        <select name="insumo_id[]" required>
+                            <option value="">Selecciona insumo...</option>
+                            <?php foreach ($insumos as $in): ?>
+                                <option value="<?= (int)$in['id'] ?>"><?= e($in['clave'] . ' - ' . $in['nombre']) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                        <input type="number" name="cantidad[]" min="1" value="1" required>
+                        <button type="button" class="sol-rm-btn" onclick="quitarFila(this)" title="Quitar">&times;</button>
+                    </div>
                 </div>
-                <div>
-                    <label style="display:block; font-size:12px; font-weight:800; color:#0f172a; margin-bottom:4px;">Unidades Requeridas *</label>
-                    <input type="number" name="unidades_solicitadas" value="1" min="1" max="10" style="width:100%; border:1.5px solid #cbd5e1; border-radius:10px; padding:8px 12px; font-size:13px;" required>
-                </div>
+                <button type="button" onclick="agregarFila()" style="margin-top:6px;background:#ecfeff;color:#0e7490;border:1px solid #a5f3fc;border-radius:8px;padding:6px 12px;font-size:12.5px;font-weight:600;cursor:pointer;">
+                    + Agregar otro insumo
+                </button>
             </div>
 
-            <div style="margin-bottom:14px;">
-                <label style="display:block; font-size:12px; font-weight:800; color:#0f172a; margin-bottom:4px;">Prioridad *</label>
-                <select name="prioridad" style="width:100%; border:1.5px solid #cbd5e1; border-radius:10px; padding:8px 12px; font-size:13px;" required>
-                    <option value="Normal">Normal (Programada)</option>
-                    <option value="Urgente">Urgente (En menos de 4 horas)</option>
-                    <option value="Extrema Urgencia">Extrema Urgencia (Inmediata)</option>
-                </select>
+            <div class="sol-field">
+                <label>Observaciones</label>
+                <textarea name="observaciones" rows="2" placeholder="Urgencia, turno, área..."></textarea>
             </div>
 
-            <div style="margin-bottom:18px;">
-                <label style="display:block; font-size:12px; font-weight:800; color:#0f172a; margin-bottom:4px;">Diagnóstico / Indicación Transfusional</label>
-                <textarea name="diagnostico" rows="2" style="width:100%; border:1.5px solid #cbd5e1; border-radius:10px; padding:8px 12px; font-size:13px;" placeholder="Ej. Anemia severa postquirúrgica / Choque hipovolémico..."></textarea>
+            <div style="display:flex;gap:10px;justify-content:flex-end;">
+                <button type="button" onclick="document.getElementById('modalSol').classList.remove('open')" style="background:#f1f5f9;color:#334155;border:none;border-radius:9px;padding:9px 14px;font-weight:600;cursor:pointer;">Cancelar</button>
+                <button type="submit" class="sol-btn">Generar Solicitud (SOL)</button>
             </div>
-
-            <button type="submit" class="btn-new-sol" style="width:100%; justify-content:center; padding:12px;">Registrar Solicitud</button>
         </form>
     </div>
 </div>
-<?php endif; ?>
-
-<!-- MODAL: PRUEBA CRUZADA Y DESPACHO (EXCLUSIVO QUÍMICO Y ADMIN) -->
-<?php if ($puedeProcesarDespacho): ?>
-<div class="modal-overlay" id="modalDespacho">
-    <div class="modal-card">
-        <button type="button" class="modal-close" onclick="cerrarModalDespacho()">✕</button>
-        <h3 style="margin:0 0 12px; font-size:18px; color:#0f172a; font-weight:800;">Prueba Cruzada y Despacho</h3>
-        
-        <form method="POST">
-            <input type="hidden" name="token" value="<?= e($_SESSION['csrf']) ?>">
-            <input type="hidden" name="accion" value="despachar_unidad">
-            <input type="hidden" name="solicitud_id" id="desp_solicitud_id" value="">
-
-            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:12px; margin-bottom:14px; font-size:13px; color:#334155;">
-                <div><b>Folio:</b> <span id="desp_folio"></span></div>
-                <div><b>Paciente:</b> <span id="desp_paciente"></span> (Exp: <span id="desp_expediente"></span>)</div>
-                <div><b>Requerimiento:</b> <span id="desp_componente" style="color:#dc2626; font-weight:800;"></span> (<span id="desp_grupo"></span>)</div>
-            </div>
-
-            <div style="margin-bottom:12px;">
-                <label style="display:block; font-size:12px; font-weight:800; color:#0f172a; margin-bottom:4px;">Código de Bolsa / Lote Liberado *</label>
-                <input type="text" name="bolsa_codigo" placeholder="Ej. SB-BOLSA-2026-00481" style="width:100%; border:1.5px solid #cbd5e1; border-radius:10px; padding:8px 12px; font-size:13px;" required>
-            </div>
-
-            <div style="margin-bottom:12px;">
-                <label style="display:block; font-size:12px; font-weight:800; color:#0f172a; margin-bottom:4px;">Resultado de Prueba Cruzada *</label>
-                <select name="resultado_compatibilidad" style="width:100%; border:1.5px solid #cbd5e1; border-radius:10px; padding:8px 12px; font-size:13px;" required>
-                    <option value="compatible">COMPATIBLE (Autorizar Salida)</option>
-                    <option value="incompatible">INCOMPATIBLE (Rechazar Salida)</option>
-                </select>
-            </div>
-
-            <div style="margin-bottom:16px;">
-                <label style="display:block; font-size:12px; font-weight:800; color:#0f172a; margin-bottom:4px;">Observaciones Médicas / Inmunohematología</label>
-                <textarea name="observaciones" rows="2" style="width:100%; border:1.5px solid #cbd5e1; border-radius:10px; padding:8px 12px; font-size:13px;" placeholder="Sin aglutinación observada en fases mayor y menor..."></textarea>
-            </div>
-
-            <button type="submit" class="btn-mini dispatch" style="width:100%; justify-content:center; padding:12px; font-size:13.5px;">
-                Confirmar Prueba Cruzada y Despachar Bolsa
-            </button>
-        </form>
-    </div>
-</div>
-<?php endif; ?>
 
 <script>
-function abrirModalSolicitud() {
-    var m = document.getElementById("modalSolicitud");
-    if (m) m.style.display = "flex";
+const tplOpciones = `<?= implode('', array_map(fn($in) => '<option value="' . (int)$in['id'] . '">' . e($in['clave'] . ' - ' . $in['nombre']) . '</option>', $insumos)) ?>`;
+function agregarFila() {
+    const cont = document.getElementById('listaInsumosSol');
+    const div = document.createElement('div');
+    div.className = 'sol-item-row';
+    div.innerHTML = `<select name="insumo_id[]" required><option value="">Selecciona insumo...</option>${tplOpciones}</select>
+                     <input type="number" name="cantidad[]" min="1" value="1" required>
+                     <button type="button" class="sol-rm-btn" onclick="quitarFila(this)" title="Quitar">&times;</button>`;
+    cont.appendChild(div);
 }
-function cerrarModalSolicitud() {
-    var m = document.getElementById("modalSolicitud");
-    if (m) m.style.display = "none";
-}
-
-function abrirModalDespacho(data) {
-    var m = document.getElementById("modalDespacho");
-    if (!m) return;
-    document.getElementById("desp_solicitud_id").value = data.id;
-    document.getElementById("desp_folio").textContent = data.folio;
-    document.getElementById("desp_paciente").textContent = data.paciente_nombre;
-    document.getElementById("desp_expediente").textContent = data.paciente_expediente;
-    document.getElementById("desp_componente").textContent = data.hemocomponente;
-    document.getElementById("desp_grupo").textContent = data.tipo_sangre;
-    m.style.display = "flex";
-}
-function cerrarModalDespacho() {
-    var m = document.getElementById("modalDespacho");
-    if (m) m.style.display = "none";
+function quitarFila(btn) {
+    const cont = document.getElementById('listaInsumosSol');
+    if (cont.children.length > 1) btn.parentElement.remove();
 }
 </script>
+<?php endif; ?>
 
-<?php require "layout/footer.php"; ?>
+<?php require_once __DIR__ . "/layout/footer.php"; ?>

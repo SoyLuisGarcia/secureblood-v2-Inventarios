@@ -1,19 +1,36 @@
 <?php
-/* ajax_leer_notif.php — Marca una notificación como leída en la base de datos */
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
-require_once __DIR__ . '/config/database.php'; // Ajusta la ruta a tu database.php si es necesario
+require_once __DIR__ . '/../middleware/auth.php';
+require_once __DIR__ . '/../config/database.php';
 
-// Verificar que sea una petición válida y que el usuario esté logueado
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['id']) && isset($_SESSION['user']['id'])) {
-    try {
-        $stmt = $conexion->prepare("UPDATE notificaciones SET leida = 1 WHERE id = ? AND usuario_id = ?");
-        $stmt->execute([$_POST['id'], $_SESSION['user']['id']]);
-        echo json_encode(['success' => true]);
-    } catch (Exception $e) {
-        echo json_encode(['success' => false, 'error' => 'Error de BD']);
+header('Content-Type: application/json; charset=UTF-8');
+
+$userId = (int)($_SESSION['user']['id'] ?? 0);
+if ($userId <= 0) {
+    http_response_code(401);
+    echo json_encode(['ok' => false, 'error' => 'Sesión no válida']);
+    exit;
+}
+
+$marcarTodas = isset($_POST['todas']) && $_POST['todas'] == '1';
+$notifId     = (int)($_POST['id'] ?? 0);
+
+try {
+    if ($marcarTodas) {
+        $st = $conexion->prepare("UPDATE notificaciones SET leida = 1 WHERE usuario_id = ? AND leida = 0");
+        $st->execute([$userId]);
+        echo json_encode(['ok' => true, 'todas' => true]);
+        exit;
     }
-} else {
-    echo json_encode(['success' => false, 'error' => 'Petición no válida']);
+
+    if ($notifId > 0) {
+        $st = $conexion->prepare("UPDATE notificaciones SET leida = 1 WHERE id = ? AND usuario_id = ?");
+        $st->execute([$notifId, $userId]);
+        echo json_encode(['ok' => true, 'id' => $notifId]);
+        exit;
+    }
+
+    echo json_encode(['ok' => false, 'error' => 'Parámetros incompletos']);
+} catch (Exception $e) {
+    http_response_code(500);
+    echo json_encode(['ok' => false, 'error' => 'Error al actualizar notificación']);
 }

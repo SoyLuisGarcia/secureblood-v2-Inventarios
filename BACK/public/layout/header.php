@@ -1,27 +1,25 @@
 <?php
-/* layout/header.php â€” diseño compartido del panel de administración con control RBAC e Inactividad HIPAA. */
+/* layout/header.php — diseño compartido del panel ATR con control RBAC e Inactividad HIPAA. */
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../middleware/auth.php';
 
-// CÃLCULO DE RUTA BASE AL INICIO (Evita errores 404 desde subcarpetas como /reportes/)
+// CÁLCULO DE RUTA BASE AL INICIO (Evita errores 404 desde subcarpetas como /reportes/)
 $_pos = strpos($_SERVER['SCRIPT_NAME'], '/public/');
 $BASE = ($_pos !== false) ? substr($_SERVER['SCRIPT_NAME'], 0, $_pos + 8) : '/';
-$rutaBase = defined('APP_URL') && APP_URL !== '' 
-    ? APP_URL 
+$rutaBase = defined('APP_URL') && APP_URL !== ''
+    ? APP_URL
     : 'https://secureblood-v2-inventarios-production.up.railway.app/BACK/public';
 
-// INICIO DE CONFIGURACIÓN HIPAA: SESIÓN E INACTIVIDAD (15 MINUTOS)
-if (session_status() === PHP_SESSION_NONE) { 
+// SESIÓN E INACTIVIDAD (15 MINUTOS)
+if (session_status() === PHP_SESSION_NONE) {
     ini_set('session.cookie_httponly', 1);
     ini_set('session.use_only_cookies', 1);
-    session_start(); 
+    session_start();
 }
 
-$timeout_duration = 900; // 15 minutos en segundos
-
+$timeout_duration = 900;
 if (isset($_SESSION['last_activity'])) {
-    $elapsed_time = time() - $_SESSION['last_activity'];
-    if ($elapsed_time >= $timeout_duration) {
+    if ((time() - $_SESSION['last_activity']) >= $timeout_duration) {
         unset($_SESSION['user']);
         session_unset();
         session_destroy();
@@ -30,7 +28,6 @@ if (isset($_SESSION['last_activity'])) {
     }
 }
 $_SESSION['last_activity'] = time();
-// FIN CONFIGURACIÓN HIPAA
 
 if (!function_exists('e')) {
     function e($v) { return htmlspecialchars((string)($v ?? ''), ENT_QUOTES, 'UTF-8'); }
@@ -51,26 +48,25 @@ if (!function_exists('icono')) {
     function icono($nombre, $tam = 20)
     {
         $p = [
-            'grid'     => '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>',
-            'users'    => '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
-            'user'     => '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
-            'heart'    => '<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>',
-            'calendar' => '<rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
-            'clock'    => '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
-            'droplet'  => '<path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>',
-            'flask'    => '<path d="M10 2v7.313a1 1 0 0 1-.117.472L4.32 19.34A2 2 0 0 0 6.062 22h11.876a2 2 0 0 0 1.743-2.66l-5.563-9.555A1 1 0 0 1 14 9.313V2"/><path d="M8.5 2h7"/><path d="M7 16h10"/>',
-            'chart'    => '<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/><line x1="2" y1="20" x2="22" y2="20"/>',
-            'settings' => '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
-            'power'    => '<path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/>',
-            'menu'     => '<line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/>',
-            'bell'     => '<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>',
-            'shield'   => '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
-            'alert-t'  => '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
-            'search'   => '<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
-            'activity' => '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>',
-            'printer'  => '<polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>',
-            'file-text'=> '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/>',
-            'info'     => '<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>'
+            'grid'      => '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>',
+            'box'       => '<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/>',
+            'package'   => '<line x1="16.5" y1="9.4" x2="7.5" y2="4.21"/><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/>',
+            'list'      => '<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>',
+            'send'      => '<line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>',
+            'qr'        => '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="3" height="3"/><line x1="21" y1="14" x2="21" y2="17"/><line x1="14" y1="21" x2="17" y2="21"/><line x1="21" y1="21" x2="21" y2="21.01"/>',
+            'inbox'     => '<polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
+            'users'     => '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+            'user'      => '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+            'droplet'   => '<path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>',
+            'chart'     => '<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/><line x1="2" y1="20" x2="22" y2="20"/>',
+            'power'     => '<path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/>',
+            'menu'      => '<line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/>',
+            'bell'      => '<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>',
+            'shield'    => '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+            'alert-t'   => '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
+            'activity'  => '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>',
+            'file-text' => '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/>',
+            'info'      => '<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>'
         ];
         return '<svg class="svg-ic" width="' . $tam . '" height="' . $tam . '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . ($p[$nombre] ?? '') . '</svg>';
     }
@@ -84,19 +80,13 @@ $_row = $_q->fetch(PDO::FETCH_ASSOC) ?: [];
 $hdrNombre  = $_row['nombre'] ?? ($_u['nombre'] ?? 'Usuario');
 $hdrImagen  = $_row['imagen'] ?? '';
 $hdrInicial = strtoupper(mb_substr($hdrNombre, 0, 1));
-$userRol    = obtenerRolUsuario();
+$userRol    = strtolower(trim($_SESSION['rol'] ?? obtenerRolUsuario()));
 $userId     = $_u['id'] ?? 0;
 
-if (in_array($userRol, ['medico', 'médico', 'doctor'], true)) {
-    $userRol = 'medico';
-} elseif (in_array($userRol, ['quimico', 'laboratorio', 'analista'], true)) {
-    $userRol = 'laboratorio';
-}
-
-// SISTEMA UNIFICADO DE NOTIFICACIONES (Seguridad, Epidemiología y Operativas)
+// Notificaciones
 $notificaciones = [];
 $conteoNotif = 0;
-if (in_array($userRol, ['admin', 'administrador', 'almacen', 'responsable_unidad', 'personal_unidad', 'consulta', 'medico', 'gestor'], true)) {
+if (in_array($userRol, ['admin', 'administrador', 'almacen', 'responsable_unidad', 'personal_unidad', 'consulta', 'gestor'], true)) {
     try {
         $stmtNotif = $conexion->prepare("SELECT id, tipo_alerta, prioridad, titulo, mensaje, url_destino, fecha_creacion FROM notificaciones WHERE usuario_id = ? AND leida = 0 ORDER BY fecha_creacion DESC LIMIT 10");
         $stmtNotif->execute([$userId]);
@@ -110,31 +100,34 @@ $pageSub   = $pageSub   ?? '';
 $active    = $active    ?? '';
 
 $etiquetasRol = [
-    'admin'       => 'Administrador General',
-    'medico'      => 'Médico Evaluador',
-    'laboratorio' => 'Laboratorio / Químico',
-    'recepcion'   => 'Recepción de Ventanilla',
-    'usuario'     => 'Donante / Paciente',
-    'gestor'      => 'Gestor de Unidades',
+    'admin'              => 'Administrador General',
+    'administrador'      => 'Administrador General',
+    'almacen'            => 'Almacén Central',
+    'responsable_unidad' => 'Responsable de Unidad',
+    'personal_unidad'    => 'Personal de Unidad',
+    'consulta'           => 'Consulta / Auditoría',
+    'gestor'             => 'Gestor de Unidades',
 ];
 $rolFormateado = $etiquetasRol[$userRol] ?? ucfirst($userRol);
 
+// Menú ATR actualizado con permisos por rol
 $todosMenu = [
-    'dashboard'   => ['grid',      'Dashboard',   'dashboard_admin.php',   'Principal', ['admin','administrador','almacen','responsable_unidad','personal_unidad','consulta','medico','laboratorio']],
-    'usuarios'    => ['users',     'Usuarios',    'usuarios.php',          'Gestión',   ['admin','administrador']],
-    'donantes'    => ['heart',     'Donantes',    'donantesAdmin.php',     'Gestión',   ['admin','medico']],
-    'citas'       => ['calendar',  'Citas',       'citas_admin.php',       'Gestión',   ['admin','medico','recepcion']],
-    'evaluaciones'=> ['activity',  'Triaje Médico', 'evaluacion.php',      'Gestión',   ['admin','medico']],
-    'solicitudes' => ['file-text', 'Solicitudes', 'solicitudes.php',       'Gestión',   ['admin','administrador','almacen','gestor','responsable_unidad','personal_unidad','consulta','medico','doctor','recepcion','quimico','laboratorio','analista']],
-    'laboratorio' => ['flask',     'Laboratorio', 'laboratorio.php',       'Gestión',   ['admin','laboratorio','quimico','analista']],
-    'inventario'  => ['droplet',   'Inventario',  'inventario.php',        'Gestión',   ['admin','administrador','almacen','gestor','responsable_unidad','personal_unidad','consulta','laboratorio','quimico']],
-    'reportes'    => ['chart',     'Reportes',    'reportes/reportes.php', 'Análisis',  ['admin','administrador','almacen','gestor','responsable_unidad','personal_unidad','consulta','medico','laboratorio','quimico']],
-    'bitacora'    => ['shield',    'Auditoría',   'bitacora.php',          'Seguridad', ['admin']],
-    ];
+    'dashboard'   => ['grid',      'Dashboard',            'dashboard_admin.php',   'Principal', ['admin','administrador','almacen','responsable_unidad','personal_unidad','consulta','gestor']],
+    'catalogo'    => ['box',       'Catálogo de Insumos',  'catalogo_insumos.php',  'Almacén',   ['admin','administrador','almacen','consulta']],
+    'inventario'  => ['package',   'Almacén / Entradas',   'inventario.php',        'Almacén',   ['admin','administrador','almacen','responsable_unidad','personal_unidad','consulta','gestor']],
+    'kardex'      => ['list',      'Kardex',               'kardex.php',            'Almacén',   ['admin','administrador','almacen','consulta']],
+    'solicitudes' => ['file-text', 'Solicitudes',          'solicitudes.php',       'Operación', ['admin','administrador','almacen','responsable_unidad','personal_unidad','consulta','gestor']],
+    'envios'      => ['qr',        'Envíos (QR)',          'envios.php',            'Operación', ['admin','administrador','almacen','responsable_unidad','consulta']],
+    'recepciones' => ['inbox',     'Recepciones',          'recepciones.php',       'Operación', ['admin','administrador','almacen','responsable_unidad','personal_unidad','consulta']],
+    'consumos'    => ['activity',  'Atenciones y Consumo', 'consumos.php',          'Operación', ['admin','administrador','responsable_unidad','personal_unidad','consulta']],
+    'reportes'    => ['chart',     'Reportes',             'reportes/reportes.php', 'Análisis',  ['admin','administrador','almacen','responsable_unidad','consulta','gestor']],
+    'usuarios'    => ['users',     'Usuarios',             'usuarios.php',          'Seguridad', ['admin','administrador']],
+    'bitacora'    => ['shield',    'Bitácora',             'bitacora.php',          'Seguridad', ['admin','administrador']],
+];
 
 $menuItems = [];
 foreach ($todosMenu as $key => $item) {
-    if (in_array($userRol, ['admin', 'administrador'], true) || in_array($userRol, $item[4], true) || in_array(obtenerRolUsuario(), $item[4], true)) {
+    if (in_array($userRol, ['admin', 'administrador'], true) || in_array($userRol, $item[4], true)) {
         $menuItems[$key] = $item;
     }
 }
@@ -144,11 +137,11 @@ foreach ($todosMenu as $key => $item) {
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title><?= e($pageTitle) ?> Â· ATR</title>
+<title><?= e($pageTitle) ?> · ATR</title>
 <link rel="stylesheet" href="../../FRONT/assets/style.css?v=3.0">
 <style>
 :root{
-    --primary:#17b3cf; --primary-dark:#0f93ab; --accent:#ff6b35; --danger:#e53950;
+    --primary:#17b3cf; --primary-dark:#0f93ab; --accent:#0e7490; --danger:#e53950;
     --ok:#22b573; --warn:#ff9f43;
     --bg:#f1f5f9; --card:#fff; --text:#2d3748; --muted:#8492a6;
     --sidebar-w:260px; --sidebar-w-collapsed:78px;
@@ -157,9 +150,7 @@ foreach ($todosMenu as $key => $item) {
 body{font-family:"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);overflow-x:hidden}
 a{text-decoration:none;color:inherit}
 .adm-app{display:flex;min-height:100vh;position:relative}
-
 .preload .adm-sidebar, .preload .adm-main { transition: none !important; }
-
 .adm-sidebar{
     width:var(--sidebar-w);background:#fff;box-shadow:2px 0 12px rgba(0,0,0,.06);
     position:fixed;top:0;bottom:0;left:0;z-index:1000;overflow-y:auto;overflow-x:hidden;
@@ -179,58 +170,24 @@ a{text-decoration:none;color:inherit}
 .adm-quick a.off:hover{background:#fde0e4;color:var(--danger)}
 .adm-menu{padding:14px 12px}
 .adm-menu .label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;padding:10px 12px 6px;white-space:nowrap}
-.adm-menu a{display:flex;align-items:center;gap:14px;padding:11px 14px;border-radius:10px;color:#4a5568;font-size:14.5px;margin-bottom:3px;transition:.2s;white-space:nowrap}
+.adm-menu a{display:flex;align-items:center;gap:14px;padding:10px 14px;border-radius:10px;color:#4a5568;font-size:14px;margin-bottom:2px;transition:.2s;white-space:nowrap}
 .adm-menu a .ico{width:22px;height:22px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
 .adm-menu a:hover{background:#e8f8fb;color:var(--primary-dark)}
 .adm-menu a.active{background:var(--primary);color:#fff;box-shadow:0 4px 12px rgba(23,179,207,.35)}
-
 .adm-main{flex:1;margin-left:var(--sidebar-w);transition:margin-left .3s ease;min-width:0;width:100%}
 .adm-top{height:64px;background:linear-gradient(90deg,#1fc0dc,#17a9c6);display:flex;align-items:center;justify-content:space-between;padding:0 20px;position:sticky;top:0;z-index:900;color:#fff}
 .adm-top .left{display:flex;align-items:center;gap:12px}
-
 header.adm-top button.btn-toggle { background: rgba(255, 255, 255, 0.2); border: none; color: #ffffff; width: 40px; height: 40px; border-radius: 10px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: 0.2s; }
 header.adm-top button.btn-toggle:hover { background: rgba(255, 255, 255, 0.35); }
 .adm-top .title{font-weight:600;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .adm-top .right{display:flex;align-items:center;gap:15px}
 .adm-top .who{font-size:13.5px;opacity:.95}
-
 .notif-container { position: relative; }
-
-@keyframes pulseAlert {
-    0% { box-shadow: 0 0 0 0 rgba(229, 57, 80, 0.7); }
-    70% { box-shadow: 0 0 0 6px rgba(229, 57, 80, 0); }
-    100% { box-shadow: 0 0 0 0 rgba(229, 57, 80, 0); }
-}
-
-.btn-notif {
-    appearance: none;
-    -webkit-appearance: none;
-    width: 38px;
-    height: 38px;
-    border-radius: 50%;
-    background: rgba(255, 255, 255, 0.2);
-    border: none;
-    padding: 0;
-    margin: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    transition: 0.2s;
-    position: relative;
-    color: #ffffff;
-    outline: none;
-}
-
+@keyframes pulseAlert { 0% { box-shadow: 0 0 0 0 rgba(229, 57, 80, 0.7); } 70% { box-shadow: 0 0 0 6px rgba(229, 57, 80, 0); } 100% { box-shadow: 0 0 0 0 rgba(229, 57, 80, 0); } }
+.btn-notif { appearance:none; -webkit-appearance:none; width:38px; height:38px; border-radius:50%; background:rgba(255,255,255,0.2); border:none; padding:0; margin:0; display:flex; align-items:center; justify-content:center; cursor:pointer; transition:0.2s; position:relative; color:#ffffff; outline:none; }
 .btn-notif:hover { background: rgba(255, 255, 255, 0.35); }
 .btn-notif svg { width: 20px !important; height: 20px !important; stroke: #ffffff !important; fill: none !important; flex-shrink: 0; }
-.notif-badge { 
-    position: absolute; top: -4px; right: -4px; background: var(--danger); color: #fff; 
-    font-size: 11px; font-weight: bold; width: 20px; height: 20px; border-radius: 50%; 
-    display: flex; align-items: center; justify-content: center; border: 2px solid #17a9c6; 
-    animation: pulseAlert 2s infinite; 
-}
-
+.notif-badge { position:absolute; top:-4px; right:-4px; background:var(--danger); color:#fff; font-size:11px; font-weight:bold; width:20px; height:20px; border-radius:50%; display:flex; align-items:center; justify-content:center; border:2px solid #17a9c6; animation:pulseAlert 2s infinite; }
 .notif-dropdown { position:absolute; top:50px; right:0; width:340px; background:#fff; border-radius:12px; box-shadow:0 10px 25px rgba(0,0,0,.15); color:var(--text); display:none; flex-direction:column; overflow:hidden; z-index:1000; border:1px solid #e2e8f0; }
 .notif-dropdown.show { display:flex; animation: fadeIn 0.2s ease; }
 @keyframes fadeIn { from{opacity:0; transform:translateY(-10px);} to{opacity:1; transform:translateY(0);} }
@@ -239,17 +196,14 @@ header.adm-top button.btn-toggle:hover { background: rgba(255, 255, 255, 0.35); 
 .notif-item { display:flex; gap:12px; padding:14px 16px; border-bottom:1px solid #f1f5f9; transition:.2s; text-decoration:none; color:inherit; cursor:pointer; }
 .notif-item:hover { background:#f8fafc; }
 .notif-icon { width:38px; height:38px; border-radius:50%; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
-
 .notif-icon.urgente { background:#fee2e2; color:#b91c1c; }
 .notif-icon.advertencia { background:#ffedd5; color:#c2410c; }
 .notif-icon.info { background:#e0f2fe; color:#0369a1; }
-
 .notif-text { font-size:13px; line-height:1.4; }
 .notif-text b { color:#0f172a; display:block; margin-bottom:2px;}
 .notif-time { font-size:11px; color:var(--muted); margin-top:6px; }
 .notif-footer { padding:12px; text-align:center; background:#f8fafc; border-top:1px solid #e2e8f0; font-size:13px; font-weight:600; color:var(--primary-dark); display:block; }
 .notif-footer:hover { text-decoration:underline; }
-
 .btn-power{width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center;font-size:16px;transition:.2s; color:#fff; padding:0;}
 .btn-power:hover{background:var(--danger)}
 .adm-content{padding:24px 20px}
@@ -290,7 +244,7 @@ header.adm-top button.btn-toggle:hover { background: rgba(255, 255, 255, 0.35); 
 <div class="sidebar-overlay" id="sidebarOverlay"></div>
 
 <aside class="adm-sidebar" id="sidebar">
-    <div class="adm-brand"><span class="logo"><?= icono('droplet', 20) ?></span><span class="txt">ATR </span></div>
+    <div class="adm-brand"><span class="logo"><?= icono('droplet', 20) ?></span><span class="txt">ATR</span></div>
     <div class="adm-profile">
         <div class="adm-avatar">
             <?php if (!empty($hdrImagen)): ?>
@@ -302,7 +256,7 @@ header.adm-top button.btn-toggle:hover { background: rgba(255, 255, 255, 0.35); 
         <h4><?= e($hdrNombre) ?></h4>
         <small><?= e($rolFormateado) ?></small>
         <div class="adm-quick">
-            <a href="<?= e($BASE) ?>citas_admin.php" title="Citas"><?= icono('calendar', 16) ?></a>
+            <a href="<?= e($BASE) ?>inventario.php" title="Inventario"><?= icono('package', 16) ?></a>
             <a href="<?= e($BASE) ?>perfil.php" title="Mi perfil"><?= icono('user', 16) ?></a>
             <a href="<?= e($BASE) ?>logout.php" class="off" title="Cerrar sesión"><?= icono('power', 16) ?></a>
         </div>
@@ -326,27 +280,31 @@ header.adm-top button.btn-toggle:hover { background: rgba(255, 255, 255, 0.35); 
             <span class="title">Panel de administración</span>
         </div>
         <div class="right">
-            <?php if (in_array($userRol, ['admin', 'administrador', 'almacen', 'responsable_unidad', 'personal_unidad', 'consulta', 'medico'], true)): ?>
+            <?php if (in_array($userRol, ['admin', 'administrador', 'almacen', 'responsable_unidad', 'personal_unidad', 'consulta'], true)): ?>
             <div class="notif-container" id="notifContainer">
                 <button class="btn-notif" id="btnNotif" title="Centro de Notificaciones">
                     <?= icono('bell', 20) ?>
                     <?php if ($conteoNotif > 0): ?>
-                        <span class="notif-badge"><?= $conteoNotif ?></span>
+                        <span class="notif-badge" id="notifBadge"><?= $conteoNotif ?></span>
                     <?php endif; ?>
                 </button>
                 <div class="notif-dropdown" id="notifDropdown">
                     <div class="notif-header">
-                        Centro de Notificaciones
-                        <span style="font-size:11px; color:var(--muted); font-weight:normal;"><?= $conteoNotif ?> nuevas</span>
+                        Notificaciones
+                        <span style="display:flex;align-items:center;gap:8px;">
+                            <span id="notifCountText" style="font-size:11px; color:var(--muted); font-weight:normal;"><?= $conteoNotif ?> nuevas</span>
+                            <?php if ($conteoNotif > 0): ?>
+                                <button type="button" onclick="marcarTodasLeidas()" style="background:none;border:none;color:var(--primary-dark);font-size:11px;font-weight:600;cursor:pointer;padding:0;">Marcar todas</button>
+                            <?php endif; ?>
+                        </span>
                     </div>
                     <div class="notif-body">
                         <?php if (empty($notificaciones)): ?>
                             <div style="padding:20px; text-align:center; color:var(--muted); font-size:13px;">No hay alertas pendientes.</div>
                         <?php else: ?>
-                            <?php foreach($notificaciones as $n): 
+                            <?php foreach ($notificaciones as $n):
                                 $iconClass = 'info';
                                 $iconSvg = 'info';
-
                                 if ($n['prioridad'] === 'alta') {
                                     $iconClass = 'urgente';
                                     $iconSvg = ($n['tipo_alerta'] === 'clinica') ? 'alert-t' : 'shield';
@@ -382,7 +340,7 @@ header.adm-top button.btn-toggle:hover { background: rgba(255, 255, 255, 0.35); 
                 <h1><?= e($pageTitle) ?></h1>
                 <?php if ($pageSub): ?><p><?= e($pageSub) ?></p><?php endif; ?>
             </div>
-            <div class="crumbs"><b>ATR: Diagnostic Center </b> / <?= e($pageTitle) ?></div>
+            <div class="crumbs"><b>ATR: Diagnostic Center</b> / <?= e($pageTitle) ?></div>
         </div>
 
 <script>
@@ -390,14 +348,13 @@ function procesarNotificacion(event, element) {
     event.preventDefault();
     let notifId = element.getAttribute("data-id");
     let targetUrl = element.getAttribute("href");
-
     fetch('<?= e($BASE) ?>ajax_leer_notif.php', {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: 'id=' + notifId
-    }).then(response => {
+    }).then(() => {
         window.location.href = targetUrl;
-    }).catch(error => {
+    }).catch(() => {
         window.location.href = targetUrl;
     });
 }
@@ -406,9 +363,9 @@ document.addEventListener("DOMContentLoaded", function() {
     const app = document.getElementById("app");
     const toggleBtn = document.getElementById("toggleSidebar");
     const overlay = document.getElementById("sidebarOverlay");
-    
     const btnNotif = document.getElementById("btnNotif");
     const dropdownNotif = document.getElementById("notifDropdown");
+
     if (btnNotif && dropdownNotif) {
         btnNotif.addEventListener("click", function(e) {
             e.stopPropagation();
@@ -427,8 +384,7 @@ document.addEventListener("DOMContentLoaded", function() {
                 app.classList.toggle("mobile-open");
             } else {
                 app.classList.toggle("collapsed");
-                var estaColapsado = app.classList.contains("collapsed");
-                localStorage.setItem("sys_sidebar_collapsed", estaColapsado ? "true" : "false");
+                localStorage.setItem("sys_sidebar_collapsed", app.classList.contains("collapsed") ? "true" : "false");
             }
         });
     }
@@ -446,7 +402,7 @@ document.addEventListener("DOMContentLoaded", function() {
     document.addEventListener("mousedown", resetTimer, false);
     document.addEventListener("keypress", resetTimer, false);
     document.addEventListener("touchmove", resetTimer, false);
-    
+
     setInterval(function() {
         idleTime++;
         if (idleTime >= idleLimit) {

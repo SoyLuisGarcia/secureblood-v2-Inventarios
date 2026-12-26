@@ -67,9 +67,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $puedeOperarAlmacen) {
 
             // 3. Registrar en Kardex
             $db->prepare("INSERT INTO movimientos_inventario (unidad_id, insumo_id, lote_id, tipo, cantidad, referencia_tipo, observaciones, usuario_id) VALUES (?,?,?,?,?,?,?,?)")
-               ->execute([$idCentral, $insumoId, $loteId, 'entrada', $cantidad, 'entrada_manual', $obs ?: 'Entrada a Almacén Central', $userId]);
+               ->execute([$idCentral, $insumoId, $loteId, 'entrada', $cantidad, 'entrada_manual', $obs ?: ('Folio ' . generarFolioRaiz($db, 'ENT') . ': Entrada a Almacén Central'), $userId]);
 
             $db->commit();
+            if (isset($folioEnvio) && function_exists('notificarEnvioConfirmado')) { try { notificarEnvioConfirmado($db, $folioEnvio, $unidadDestinoId ?? null); } catch (Exception $ne) {} }
             $msg = "Entrada registrada correctamente en Almacén Central (Lote: {$numLote}).";
         } elseif ($accion === 'envio') {
             $destinoId = (int)($_POST['unidad_destino_id'] ?? 0);
@@ -109,6 +110,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $puedeOperarAlmacen) {
                ->execute([$idCentral, $insumoId, $loteId, 'envio', $cantidad, 'envio', $envioId, "Folio {$folio}: " . ($obs ?: 'Envío a unidad'), $userId]);
 
             $db->commit();
+            if (isset($folioEnvio) && function_exists('notificarEnvioConfirmado')) { try { notificarEnvioConfirmado($db, $folioEnvio, $unidadDestinoId ?? null); } catch (Exception $ne) {} }
             $msg = "Envío registrado con folio {$folio} (estado: En tránsito).";
         }
     } catch (Exception $e) {
@@ -348,7 +350,7 @@ require_once __DIR__ . "/layout/header.php";
             </div>
             <div>
                 <label>Número de Lote</label>
-                <input type="text" name="numero_lote" placeholder="Ej. LOT-2026-01">
+                <input type="text" name="numero_lote" placeholder="Ej. LOT-2026-01" value="<?= e($loteSugerido ?? ("LOT-" . date("Y") . "-001")) ?>">
             </div>
             <div>
                 <label>Fecha de Caducidad</label>
