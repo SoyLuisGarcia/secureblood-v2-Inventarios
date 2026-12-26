@@ -1,7 +1,10 @@
 <?php
-require_once __DIR__ . "/../middleware/auth.php";
-require_once __DIR__ . "/../config/database.php";
-require_once __DIR__ . "/../config/folios_helper.php";
+
+require_once dirname(__DIR__) . "/middleware/auth.php";
+require_once dirname(__DIR__) . "/config/database.php";
+require_once dirname(__DIR__) . "/config/folios_helper.php";
+
+$db = $conexion;
 
 $autoload = dirname(__DIR__, 2) . "/vendor/autoload.php";
 $plantilla = dirname(__DIR__) . "/plantilla/FORMATO ATR.pdf";
@@ -100,26 +103,24 @@ $fecha = (string)($envio['fecha_envio'] ?? date('Y-m-d H:i:s'));
 </head>
 <body>
   <div class="actions">
-    <a href="../envio.php" class="btn btn-s">
-    Volver a Envíos
-</a>
+<div class="actions">
+
+    <a href="envio.php" class="btn btn-s">
+        Volver a Envíos
+    </a>
 
     <button type="button" onclick="window.print()" class="btn btn-p">
-      Imprimir PDF. 
+        Imprimir vista previa
     </button>
-<!-- 
-<a href="reporte_atr.php?id=<?= $envioId ?>"
-   target="_blank"
-   rel="noopener"
-   class="btn btn-pdf">
-    Descargar comprobante PDF
-</a> -->
-<a href="reporte_atr.php?id=<?= $envioId ?>"
-   target="_blank"
-   rel="noopener"
-   class="btn btn-pdf">
-    Ver PDF
-</a>
+
+    <a href="reportes/reporte_atr.php?id=<?= $envioId ?>"
+       target="_blank"
+       rel="noopener"
+       class="btn btn-p">
+        Ver PDF institucional
+    </a>
+
+</div>
   </div>
 
   <div class="sheet">
