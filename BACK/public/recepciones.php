@@ -68,8 +68,8 @@ try {
                ur.nombre AS recibido_por_nombre
         FROM envios e
         LEFT JOIN unidades u ON u.id = e.unidad_destino_id
-        LEFT JOIN usuarios ue ON ue.id = e.usuario_id
-        LEFT JOIN usuarios ur ON ur.id = e.recibido_por
+        LEFT JOIN users ue ON ue.id = e.usuario_id
+        LEFT JOIN users ur ON ur.id = e.recibido_por
         WHERE e.estado = 'recibido'
     ";
     $params = [];

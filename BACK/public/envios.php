@@ -48,14 +48,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['accion'] ?? '') === 'confi
 $destUids = [$uidActual];
 try {
     if (!empty($ev['unidad_destino_id'])) {
-        $stDest = $db->prepare("SELECT id FROM usuarios WHERE unidad_id = ?");
+        $stDest = $db->prepare("SELECT id FROM users WHERE unidad_id = ?");
         $stDest->execute([(int)$ev['unidad_destino_id']]);
         foreach ($stDest->fetchAll(PDO::FETCH_COLUMN) as $duid) {
             $duid = (int)$duid;
             if ($duid > 0 && !in_array($duid, $destUids, true)) $destUids[] = $duid;
         }
     }
-    $stAdmins = $db->query("SELECT id FROM usuarios WHERE LOWER(TRIM(rol)) IN ('admin', 'administrador', 'almacen')");
+    $stAdmins = $db->query("SELECT id FROM users WHERE LOWER(TRIM(rol)) IN ('admin', 'administrador', 'almacen')");
     if ($stAdmins) {
         foreach ($stAdmins->fetchAll(PDO::FETCH_COLUMN) as $auid) {
             $auid = (int)$auid;
