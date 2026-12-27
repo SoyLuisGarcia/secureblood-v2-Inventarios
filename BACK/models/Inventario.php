@@ -285,4 +285,63 @@ class Inventario {
             ];
         }
     }
+
+    /**
+     * Consultar el historial inmutable de movimientos de inventario (Kardex) con filtros opcionales.
+     */
+    public function obtenerKardex(array $filtros = []): array {
+        $sql = "
+            SELECT
+                m.id,
+                m.fecha,
+                m.tipo,
+                m.cantidad,
+                m.observaciones,
+                m.unidad_id,
+                i.nombre AS insumo_nombre,
+                l.numero_lote,
+                un.nombre AS unidad_nombre,
+                u.nombre AS usuario_nombre
+            FROM movimientos_inventario m
+            LEFT JOIN insumos i ON i.id = m.insumo_id
+            LEFT JOIN insumo_lotes l ON l.id = m.lote_id
+            LEFT JOIN unidades un ON un.id = m.unidad_id
+            LEFT JOIN usuarios u ON u.id = m.usuario_id
+            WHERE 1=1
+        ";
+
+        $params = [];
+
+        if (!empty($filtros['fecha_inicio'])) {
+            $sql .= " AND m.fecha >= :fecha_inicio";
+            $params[':fecha_inicio'] = $filtros['fecha_inicio'] . ' 00:00:00';
+        }
+        if (!empty($filtros['fecha_fin'])) {
+            $sql .= " AND m.fecha <= :fecha_fin";
+            $params[':fecha_fin'] = $filtros['fecha_fin'] . ' 23:59:59';
+        }
+        if (!empty($filtros['unidad_id'])) {
+            $sql .= " AND m.unidad_id = :unidad_id";
+            $params[':unidad_id'] = (int)$filtros['unidad_id'];
+        }
+        if (!empty($filtros['insumo_id'])) {
+            $sql .= " AND m.insumo_id = :insumo_id";
+            $params[':insumo_id'] = (int)$filtros['insumo_id'];
+        }
+        if (!empty($filtros['tipo'])) {
+            $sql .= " AND m.tipo = :tipo";
+            $params[':tipo'] = $filtros['tipo'];
+        }
+        if (!empty($filtros['referencia_folio'])) {
+            $sql .= " AND m.observaciones LIKE :referencia_folio";
+            $params[':referencia_folio'] = '%' . $filtros['referencia_folio'] . '%';
+        }
+
+        $sql .= " ORDER BY m.id DESC";
+
+        $stmt = $this->conexion->prepare($sql);
+        $stmt->execute($params);
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
 }
