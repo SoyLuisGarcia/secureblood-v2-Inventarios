@@ -36,7 +36,7 @@ $solPendientes    = $esGlobal
     : contar($db, "SELECT COUNT(*) FROM solicitudes WHERE estado = 'pendiente' AND unidad_solicitante_id = ?", [$unidadId]);
 $alertasStockBajo = $esGlobal
     ? contar($db, "SELECT COUNT(*) FROM (SELECT i.id FROM insumos i LEFT JOIN existencias e ON e.insumo_id = i.id WHERE i.activo = 1 GROUP BY i.id, i.stock_minimo HAVING COALESCE(SUM(e.cantidad),0) <= i.stock_minimo) t")
-    : contar($db, "SELECT COUNT(*) FROM (SELECT i.id FROM insumos i LEFT JOIN existencias e ON e.insumo_id = i.id AND e.unidad_id = ? WHERE i.activo = 1 GROUP BY i.id, i.stock_minimo HAVING COALESCE(SUM(e.cantidad),0) <= i.stock_minimo) t", [$unidadId]);
+    : contar($db, "SELECT COUNT(*) FROM (SELECT i.id FROM insumos i INNER JOIN existencias e ON e.insumo_id = i.id AND e.unidad_id = ? WHERE i.activo = 1 GROUP BY i.id, i.stock_minimo HAVING COALESCE(SUM(e.cantidad),0) <= i.stock_minimo) t", [$unidadId]);
 $unidadesActivas  = $esGlobal
     ? contar($db, "SELECT COUNT(*) FROM unidades WHERE tipo = 'hospital' AND activo = 1")
     : contar($db, "SELECT COUNT(*) FROM envios WHERE estado = 'en_transito' AND unidad_destino_id = ?", [$unidadId]);
