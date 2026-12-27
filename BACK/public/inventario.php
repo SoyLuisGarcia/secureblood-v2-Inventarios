@@ -213,7 +213,7 @@ require_once __DIR__ . "/layout/header.php";
     <?php if ($err): ?><div class="alert-err"><?= htmlspecialchars($err) ?></div><?php endif; ?>
 
     <!-- SOLO_ALMACEN_START -->
-<?php if (\): ?>
+<?php if ($puedeOperarAlmacen): ?>
 <div class="inv-kpis">
         <div class="inv-kpi" style="border-top-color:#0891b2;display:flex;justify-content:space-between;align-items:center;">
             <div>

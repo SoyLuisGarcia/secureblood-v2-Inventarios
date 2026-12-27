@@ -288,13 +288,15 @@ require_once __DIR__ . "/layout/header.php";
         <?php if (empty($unidadesResumen)): ?>
             <p style="color:#64748b;margin:0;padding:20px;">No hay unidades registradas.</p>
         <?php else: ?>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin-top:22px;margin-bottom:20px;">
+    <!-- Categorias de insumos (movidas desde Almacen) -->
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin-top:18px;margin-bottom:20px;">
         <div class="kpi-card"><div><div class="kpi-num"><?= $kpisCat['contraste'] ?></div><div class="kpi-lbl">Medios de contraste</div></div></div>
         <div class="kpi-card"><div><div class="kpi-num"><?= $kpisCat['jeringas'] ?></div><div class="kpi-lbl">Jeringas</div></div></div>
         <div class="kpi-card"><div><div class="kpi-num"><?= $kpisCat['conectores_y'] + $kpisCat['conectores_t'] ?></div><div class="kpi-lbl">Conectores</div><div class="kpi-sub">Y: <?= $kpisCat['conectores_y'] ?> · T: <?= $kpisCat['conectores_t'] ?></div></div></div>
         <div class="kpi-card"><div><div class="kpi-num"><?= $kpisCat['gadolinio'] ?></div><div class="kpi-lbl">Gadolinio</div></div></div>
     </div>
 
+    <!-- Mi Inventario Local (FEFO) + unico boton Solicitar insumos -->
     <div style="background:#fff;border-radius:14px;padding:20px;box-shadow:0 2px 10px rgba(15,58,140,.06);margin-bottom:20px;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
             <h3 style="margin:0;color:#0f3a8c;font-size:16px;">Mi Inventario Local — Existencias por Lote y Caducidad (FEFO)</h3>
@@ -330,6 +332,17 @@ require_once __DIR__ . "/layout/header.php";
                 </table>
             </div>
         <?php endif; ?>
+    </div>
+
+    <!-- Accesos rapidos: solo Kardex y Envios -->
+    <div style="background:#fff;border-radius:12px;padding:18px 20px;box-shadow:0 2px 10px rgba(15,58,140,.06);margin-bottom:20px;">
+        <div style="font-size:13px;font-weight:700;color:#0f3a8c;letter-spacing:.5px;text-transform:uppercase;margin-bottom:12px;">Accesos rápidos</div>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;">
+            <a href="inventario.php" style="display:inline-flex;align-items:center;gap:8px;padding:10px 18px;border-radius:8px;background:#0f3a8c;color:#fff;text-decoration:none;font-weight:600;font-size:14px;">Ver Kardex</a>
+            <a href="envios.php" style="display:inline-flex;align-items:center;gap:8px;padding:10px 18px;border-radius:8px;background:#f1f5f9;color:#1e293b;text-decoration:none;font-weight:600;font-size:14px;border:1px solid #cbd5e1;">Ver Envíos</a>
+        </div>
+    </div>
+<?php endif; ?>
     </div>
 <?php endif; ?>
     </div>
