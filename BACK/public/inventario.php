@@ -294,7 +294,7 @@ require_once __DIR__ . "/layout/header.php";
     <div class="inv-card">
         <h3>Kardex — Últimos Movimientos Registrados</h3>
         <?php if (empty($kardex)): ?>
-            <p style="color:#D0F8F0;margin:0;">Aún no hay movimientos en el Kardex.</p>
+            <p style="color:#64748b;margin:0;">Aún no hay movimientos en el Kardex.</p>
         <?php else: ?>
             <table class="inv-table">
                 <thead>
