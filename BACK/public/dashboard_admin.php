@@ -347,4 +347,61 @@ require_once __DIR__ . "/layout/header.php";
 
 
 <?php endif; ?>
+
+<?php if (!$esGlobal): ?>
+    <!-- Categorías de insumos (vista Unidad) -->
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin-top:20px;margin-bottom:20px;">
+        <div class="kpi-card"><div><div class="kpi-num"><?= (int)($kpisCat['contraste'] ?? 0) ?></div><div class="kpi-lbl">Medios de contraste</div></div></div>
+        <div class="kpi-card"><div><div class="kpi-num"><?= (int)($kpisCat['jeringas'] ?? 0) ?></div><div class="kpi-lbl">Jeringas</div></div></div>
+        <div class="kpi-card"><div><div class="kpi-num"><?= (int)(($kpisCat['conectores_y'] ?? 0) + ($kpisCat['conectores_t'] ?? 0)) ?></div><div class="kpi-lbl">Conectores</div><div class="kpi-sub">Y: <?= (int)($kpisCat['conectores_y'] ?? 0) ?> · T: <?= (int)($kpisCat['conectores_t'] ?? 0) ?></div></div></div>
+        <div class="kpi-card"><div><div class="kpi-num"><?= (int)($kpisCat['gadolinio'] ?? 0) ?></div><div class="kpi-lbl">Gadolinio</div></div></div>
+    </div>
+
+    <!-- Mi Inventario Local (FEFO) + único botón Solicitar insumos -->
+    <div style="background:#fff;border-radius:14px;padding:20px;box-shadow:0 2px 10px rgba(15,58,140,.06);margin-bottom:20px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
+            <h3 style="margin:0;color:#0f3a8c;font-size:16px;">Mi Inventario Local — Existencias por Lote y Caducidad (FEFO)</h3>
+            <a href="solicitudes.php" style="display:inline-flex;align-items:center;gap:6px;padding:9px 16px;border-radius:8px;background:#0d9488;color:#fff;text-decoration:none;font-weight:600;font-size:14px;">+ Solicitar insumos</a>
+        </div>
+        <?php if (empty($existenciasLocales)): ?>
+            <p style="color:#64748b;margin:0;">Aún no hay existencias registradas en tu inventario local.</p>
+        <?php else: ?>
+            <div style="overflow-x:auto;">
+                <table style="width:100%;border-collapse:collapse;font-size:14px;">
+                    <thead>
+                        <tr style="background:#1e1b9b;color:#fff;text-align:left;">
+                            <th style="padding:10px 12px;">Unidad</th>
+                            <th style="padding:10px 12px;">Clave</th>
+                            <th style="padding:10px 12px;">Insumo</th>
+                            <th style="padding:10px 12px;">Lote</th>
+                            <th style="padding:10px 12px;">Caducidad</th>
+                            <th style="padding:10px 12px;">Cantidad</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($existenciasLocales as $ex): ?>
+                        <tr style="border-bottom:1px solid #e2e8f0;">
+                            <td style="padding:10px 12px;"><?= e($ex['unidad_nombre']) ?></td>
+                            <td style="padding:10px 12px;font-weight:700;"><?= e($ex['clave']) ?></td>
+                            <td style="padding:10px 12px;"><?= e($ex['insumo_nombre']) ?></td>
+                            <td style="padding:10px 12px;"><?= e($ex['numero_lote'] ?? 'N/A') ?></td>
+                            <td style="padding:10px 12px;"><?= !empty($ex['fecha_caducidad']) ? date('d/m/Y', strtotime($ex['fecha_caducidad'])) : 'Sin cad.' ?></td>
+                            <td style="padding:10px 12px;font-weight:700;"><?= (int)$ex['cantidad'] . ' ' . e($ex['unidad_medida'] ?? '') ?></td>
+                        </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php endif; ?>
+    </div>
+
+    <!-- Accesos rápidos: solo Kardex y Envíos -->
+    <div style="background:#fff;border-radius:12px;padding:18px 20px;box-shadow:0 2px 10px rgba(15,58,140,.06);margin-bottom:20px;">
+        <div style="font-size:13px;font-weight:700;color:#0f3a8c;letter-spacing:.5px;text-transform:uppercase;margin-bottom:12px;">Accesos rápidos</div>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;">
+            <a href="inventario.php" style="display:inline-flex;align-items:center;gap:8px;padding:10px 18px;border-radius:8px;background:#0f3a8c;color:#fff;text-decoration:none;font-weight:600;font-size:14px;">Ver Kardex</a>
+            <a href="envios.php" style="display:inline-flex;align-items:center;gap:8px;padding:10px 18px;border-radius:8px;background:#f1f5f9;color:#1e293b;text-decoration:none;font-weight:600;font-size:14px;border:1px solid #cbd5e1;">Ver Envíos</a>
+        </div>
+    </div>
+<?php endif; ?>
 <?php require_once __DIR__ . "/layout/footer.php"; ?>
