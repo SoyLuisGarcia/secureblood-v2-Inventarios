@@ -137,7 +137,19 @@ try {
         $sql .= " WHERE s.unidad_solicitante_id = ?";
         $params[] = $unidadSesion;
     }
-    $sql .= " ORDER BY s.id DESC LIMIT 100";
+    $porPagina = 10;
+    $pagina = max(1, (int)($_GET['p'] ?? 1));
+    $offset = ($pagina - 1) * $porPagina;
+    $sqlCount = "SELECT COUNT(*) FROM solicitudes s" . (str_contains($sql, 'WHERE') ? substr($sql, strpos($sql, 'WHERE')) : '');
+    $stCount = $db->prepare($sqlCount);
+    $stCount->execute($params);
+    $totalSolicitudes = (int)$stCount->fetchColumn();
+    $totalPaginas = max(1, (int)ceil($totalSolicitudes / $porPagina));
+    if ($pagina > $totalPaginas) {
+        $pagina = $totalPaginas;
+        $offset = ($pagina - 1) * $porPagina;
+    }
+    $sql .= " ORDER BY s.id DESC LIMIT {$porPagina} OFFSET {$offset}";
 
     $stList = $db->prepare($sql);
     $stList->execute($params);
@@ -322,6 +334,19 @@ require_once __DIR__ . "/layout/header.php";
                     <?php endforeach; ?>
                 </tbody>
             </table>
+            <?php if (($totalPaginas ?? 1) > 1): ?>
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-top:1px solid #e2e8f0;background:#f8fafc;font-size:13px;color:#475569;">
+                <span>Mostrando página <strong><?= (int)$pagina ?></strong> de <strong><?= (int)$totalPaginas ?></strong> (<?= (int)$totalSolicitudes ?> solicitudes)</span>
+                <div style="display:flex;gap:8px;">
+                    <?php if ($pagina > 1): ?>
+                        <a href="?p=<?= $pagina - 1 ?>" style="padding:6px 12px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#0f172a;text-decoration:none;font-weight:600;">&laquo; Anterior</a>
+                    <?php endif; ?>
+                    <?php if ($pagina < $totalPaginas): ?>
+                        <a href="?p=<?= $pagina + 1 ?>" style="padding:6px 12px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#0f172a;text-decoration:none;font-weight:600;">Siguiente &raquo;</a>
+                    <?php endif; ?>
+                </div>
+            </div>
+            <?php endif; ?>
         </div>
     <?php endif; ?>
 </div>
