@@ -358,7 +358,7 @@ require_once __DIR__ . "/layout/header.php";
     </div>
 
     <!-- Mi Inventario Local (FEFO) + único botón Solicitar insumos -->
-    <div style="background:#fff;border-radius:14px;padding:20px;box-shadow:0 2px 10px  rgba(159, 187, 240, 0.06);margin-bottom:20px;">
+    <div style="background:#fff;border-radius:14px;padding:20px;box-shadow:0 2px 10px  rgba(248, 248, 248, 0.06);margin-bottom:20px;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
             <h3 style="margin:0;color:#0f3a8c;font-size:16px;">Mi Inventario Local — Existencias por Lote y Caducidad (FEFO)</h3>
             <a href="solicitudes.php" style="display:inline-flex;align-items:center;gap:6px;padding:9px 16px;border-radius:8px;background:#0d9488;color:#fff;text-decoration:none;font-weight:600;font-size:14px;">+ Solicitar insumos</a>
@@ -369,7 +369,7 @@ require_once __DIR__ . "/layout/header.php";
             <div style="overflow-x:auto;">
                 <table style="width:100%;border-collapse:collapse;font-size:14px;">
                     <thead>
-                        <tr style="background:#f3f2fa; color:#333131;text-align:left;">
+                        <tr style="background:#f3f2fa; color:#121111;text-align:left;">
                             <th style="padding:10px 12px;">Unidad</th>
                             <th style="padding:10px 12px;">Clave</th>
                             <th style="padding:10px 12px;">Insumo</th>
