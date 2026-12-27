@@ -11,8 +11,8 @@ if (!in_array($rolUser, ['admin', 'administrador', 'almacen', 'responsable_unida
     exit;
 }
 
-$pageTitle = "Dashboard";
-$pageSub   = "Almacén e inventario de unidades";
+//$pageTitle = "Dashboard";
+//$pageSub   = "Almacén e inventario de unidades";
 $active    = "dashboard";
 
 function contar($db, $sql, $params = [])
