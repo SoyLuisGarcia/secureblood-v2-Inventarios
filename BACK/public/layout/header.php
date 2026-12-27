@@ -95,8 +95,8 @@ if (in_array($userRol, ['admin', 'administrador', 'almacen', 'responsable_unidad
     } catch (Exception $e) {}
 }
 
-//$pageTitle = $pageTitle ?? '';
-//$pageSub   = $pageSub   ?? '';
+$pageTitle = $pageTitle ?? '';
+$pageSub   = $pageSub   ?? '';
 $active    = $active    ?? '';
 
 $etiquetasRol = [
