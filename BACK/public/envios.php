@@ -160,12 +160,11 @@ require_once __DIR__ . "/layout/header.php";
                   <?php endif; ?>
                   <!-- <a href="envio_pdf.php?id=<?= $eid ?>" target="_blank" class="ev-btn ev-btn-pdf"> -->
                   <!-- <a href="../reportes/reporte_atr.php?id=<?= $eid ?>" target="_blank" class="ev-btn ev-btn-pdf"> -->
-<a href="envio_pdf_atr.php?id=<?= (int)$eid ?>"
-   target="_blank"
-   class="ev-btn ev-btn-pdf">
-    PDF comprobante
-</a>
-                   
+                  <a href="envio_pdf_atr.php?id=<?= (int)$eid ?>"
+                    target="_blank"
+                    class="ev-btn ev-btn-pdf">
+                      PDF comprobante
+                  </a>
                 </div>
               </td>
             </tr>
