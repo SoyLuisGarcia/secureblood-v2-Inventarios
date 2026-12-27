@@ -167,7 +167,7 @@ try {
     $porPagina = 10;
     $pagina = max(1, (int)($_GET['p'] ?? 1));
     $offset = ($pagina - 1) * $porPagina;
-    $sqlCount = "SELECT COUNT(*) FROM solicitudes s" . (str_contains($sql, 'WHERE') ? substr($sql, strpos($sql, 'WHERE')) : '');
+    $sqlCount = "SELECT COUNT(*) FROM solicitudes s " . (str_contains($sql, 'WHERE') ? substr($sql, strpos($sql, 'WHERE')) : '');
     $stCount = $db->prepare($sqlCount);
     $stCount->execute($params);
     $totalSolicitudes = (int)$stCount->fetchColumn();
