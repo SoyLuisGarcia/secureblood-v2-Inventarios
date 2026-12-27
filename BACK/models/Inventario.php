@@ -306,7 +306,7 @@ class Inventario {
             LEFT JOIN insumos i ON i.id = m.insumo_id
             LEFT JOIN insumo_lotes l ON l.id = m.lote_id
             LEFT JOIN unidades un ON un.id = m.unidad_id
-            LEFT JOIN usuarios u ON u.id = m.usuario_id
+            LEFT JOIN users u ON u.id = m.usuario_id
             WHERE 1=1
         ";
 
