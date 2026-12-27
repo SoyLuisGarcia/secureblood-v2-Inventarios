@@ -18,17 +18,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['accion'] ?? '') === 'confi
 
             if ($ev && strtolower((string)$ev['estado']) !== 'recibido') {
                 $db->beginTransaction();
+                // Asegurar columnas recibido_por y fecha_recepcion
+                try { $db->exec("ALTER TABLE envios ADD COLUMN recibido_por INT NULL"); } catch (Throwable $te) {}
+                try { $db->exec("ALTER TABLE envios ADD COLUMN fecha_recepcion DATETIME NULL"); } catch (Throwable $te) {}
+                $uidConfirma = (int)($_SESSION['usuario_id'] ?? $_SESSION['usuario']['id'] ?? $_SESSION['user']['id'] ?? 1);
                 $estadoRecInput = trim((string)($_POST['estado_recepcion'] ?? 'completo'));
                 $obsRecInput = trim((string)($_POST['obs_recepcion'] ?? ''));
                 if ($estadoRecInput === 'con_observaciones' && $obsRecInput !== '') {
                     $obsFinal = trim((string)($ev['observaciones'] ?? ''));
                     $obsNueva = "[INCIDENCIA] " . $obsRecInput;
                     $obsGuardar = $obsFinal !== '' ? ($obsFinal . " | " . $obsNueva) : $obsNueva;
-                    $stUp = $db->prepare("UPDATE envios SET estado = 'recibido', observaciones = ? WHERE id = ?");
-                    $stUp->execute([$obsGuardar, $envioId]);
+                    $stUp = $db->prepare("UPDATE envios SET estado = 'recibido', observaciones = ?, recibido_por = ?, fecha_recepcion = NOW() WHERE id = ?");
+                    $stUp->execute([$obsGuardar, $uidConfirma, $envioId]);
                 } else {
-                    $stUp = $db->prepare("UPDATE envios SET estado = 'recibido' WHERE id = ?");
-                    $stUp->execute([$envioId]);
+                    $stUp = $db->prepare("UPDATE envios SET estado = 'recibido', recibido_por = ?, fecha_recepcion = NOW() WHERE id = ?");
+                    $stUp->execute([$uidConfirma, $envioId]);
                 }
 
                 // Sincronizar estatus en tabla solicitudes (de 'en_envio' -> 'surtida')

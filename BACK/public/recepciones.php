@@ -63,10 +63,14 @@ $raiz   = $buscar !== '' ? extraerRaizFolio($buscar) : '';
 $envios = [];
 try {
     $sql = "
-        SELECT e.*, u.nombre AS unidad_destino
+        SELECT e.*, u.nombre AS unidad_destino,
+               ue.nombre AS enviado_por_nombre,
+               ur.nombre AS recibido_por_nombre
         FROM envios e
         LEFT JOIN unidades u ON u.id = e.unidad_destino_id
-        WHERE 1=1
+        LEFT JOIN usuarios ue ON ue.id = e.usuario_id
+        LEFT JOIN usuarios ur ON ur.id = e.recibido_por
+        WHERE e.estado = 'recibido'
     ";
     $params = [];
 
@@ -141,7 +145,8 @@ require_once __DIR__ . "/layout/header.php";
                         <th>Folio</th>
                         <th>Unidad Destino</th>
                         <th>Insumos recibidos</th>
-                        <th>Fecha</th>
+                        <th>Enviado por / Recibió</th>
+                        <th>Fecha recepción</th>
                         <th>Estado</th>
                         <th>Acciones</th>
                     </tr>
@@ -171,7 +176,11 @@ require_once __DIR__ . "/layout/header.php";
                                     } catch (Throwable $de) { echo '—'; }
                                 ?>
                             </td>
-                            <td><?= e($ev['fecha_envio'] ?? $ev['created_at'] ?? '-') ?></td>
+                            <td style="font-size:12px;color:#334155;line-height:1.4;">
+                                <div><strong>Envió:</strong> <?= e($ev['enviado_por_nombre'] ?? '—') ?></div>
+                                <div><strong>Recibió:</strong> <?= e($ev['recibido_por_nombre'] ?? '—') ?></div>
+                            </td>
+                            <td><?= e($ev['fecha_recepcion'] ?? $ev['fecha_envio'] ?? $ev['created_at'] ?? '-') ?></td>
                             <td>
                                 <?php if ($estado === 'recibido' || $estado === 'entregado'): ?>
                                     <span class="rc-ok">Recibido</span>
