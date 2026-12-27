@@ -176,7 +176,7 @@ a{text-decoration:none;color:inherit}
 .adm-menu a.active{background:var(--primary);color:#fff;box-shadow:0 4px 12px rgba(23,179,207,.35)}
 .adm-main{flex:1;margin-left:var(--sidebar-w);transition:margin-left .3s ease;min-width:0;width:100%}
 .adm-top{height:64px;background:linear-gradient(90deg,#1fc0dc,#17a9c6);display:flex;align-items:center;justify-content:space-between;padding:0 20px;position:sticky;top:0;z-index:900;color:#fff}
-.adm-top .left{display:flex;align-items:center;gap:12px}
+.adm-top .left{display:flex;align-items:center;gap:12px;flex:1;min-width:0;overflow:hidden}
 header.adm-top button.btn-toggle {
     appearance: none;
     -webkit-appearance: none;
@@ -206,7 +206,7 @@ header.adm-top button.btn-toggle svg {
     display: block !important;
     flex-shrink: 0 !important;
 }
-.adm-top .title{font-weight:600;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.adm-top .title{font-weight:600;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .adm-top .right{display:flex;align-items:center;gap:15px}
 .adm-top .who{font-size:13.5px;opacity:.95}
 .notif-container { position: relative; }
@@ -248,6 +248,14 @@ header.adm-top button.btn-toggle svg {
 .adm-app.collapsed .adm-menu a{justify-content:center;padding:12px 0}
 .sidebar-overlay{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(15,23,42,0.6);backdrop-filter:blur(2px);z-index:950}
 @media(max-width:800px){
+    adm-top{padding:0 12px;gap:8px}
+    .adm-top .right{gap:8px;flex-shrink:0}
+    .adm-top .title{
+        font-size:14.5px;
+        text-overflow:clip;
+        -webkit-mask-image:linear-gradient(to right, #000 72%, transparent 100%);
+        mask-image:linear-gradient(to right, #000 72%, transparent 100%);
+    }
     .adm-sidebar{transform:translateX(-100%);width:260px !important;box-shadow:4px 0 20px rgba(0,0,0,0.15)}
     .adm-main{margin-left:0 !important;width:100%}
     .adm-app.mobile-open .adm-sidebar{transform:translateX(0)}
@@ -256,6 +264,12 @@ header.adm-top button.btn-toggle svg {
     .adm-content{padding:14px 10px}
     .adm-head{flex-direction:column;align-items:flex-start;gap:6px}
     .crumbs{align-self:flex-start;font-size:12px;padding:6px 12px}
+}
+@media(max-width:420px){
+    .adm-top .title{
+        -webkit-mask-image:linear-gradient(to right, #000 55%, transparent 98%);
+        mask-image:linear-gradient(to right, #000 55%, transparent 98%);
+    }
 }
 </style>
 </head>
@@ -282,11 +296,7 @@ header.adm-top button.btn-toggle svg {
         </div>
         <h4><?= e($hdrNombre) ?></h4>
         <small><?= e($rolFormateado) ?></small>
-        <div class="adm-quick">
-            <a href="<?= e($BASE) ?>inventario.php" title="Inventario"><?= icono('package', 16) ?></a>
-            <a href="<?= e($BASE) ?>perfil.php" title="Mi perfil"><?= icono('user', 16) ?></a>
-            <a href="<?= e($BASE) ?>logout.php" class="off" title="Cerrar sesión"><?= icono('power', 16) ?></a>
-        </div>
+
     </div>
     <nav class="adm-menu">
         <?php $_grupo = ''; foreach ($menuItems as $key => $m): ?>
