@@ -210,8 +210,8 @@ header.adm-top button.btn-toggle:hover { background: rgba(255, 255, 255, 0.35); 
 .adm-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:20px}
 .adm-head h1{font-size:24px;font-weight:600}
 .adm-head p{color:var(--muted);font-size:13.5px;margin-top:2px}
-.crumbs{background:#fff;border-radius:30px;padding:8px 16px;font-size:13px;box-shadow:0 2px 10px rgba(0,0,0,.05);color:var(--muted)}
-.crumbs b{color:var(--accent);font-weight:600}
+.crumbs{background:#fff;border-radius:30px;padding:8px 16px;font-size:15px;box-shadow:0 2px 10px rgba(0,0,0,.05);color:var(--muted)}
+.crumbs b{color:var(--accent);font-weight:700}
 .adm-app.collapsed .adm-sidebar{width:var(--sidebar-w-collapsed)}
 .adm-app.collapsed .adm-main{margin-left:var(--sidebar-w-collapsed)}
 .adm-app.collapsed .adm-brand .txt,.adm-app.collapsed .adm-profile h4,.adm-app.collapsed .adm-profile small,
