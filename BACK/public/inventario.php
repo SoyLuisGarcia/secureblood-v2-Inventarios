@@ -25,10 +25,7 @@ $err = $_GET['err'] ?? '';
 
 // Obtener ID de Almacén Central
 $idCentral = (int)$db->query("SELECT id FROM unidades WHERE tipo='central' ORDER BY id ASC LIMIT 1")->fetchColumn();
-$rolInv = strtolower(trim((string)($_SESSION['user']['rol'] ?? $_SESSION['usuario']['rol'] ?? '')));
-if ($unidadId > 0 && $unidadId !== $idCentral && !in_array($rolInv, ['admin', 'administrador', 'almacen'], true)) {
-    $filtroUnidad = $unidadId;
-}
+
 
 // Procesar formularios POST (Entrada / Salida-Envío)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $puedeOperarAlmacen) {
@@ -268,7 +265,11 @@ require_once __DIR__ . "/layout/header.php";
     <div class="inv-card">
         <h3>Existencias por Lote y Caducidad (FEFO)</h3>
         <?php if (empty($existencias)): ?>
-            <p style="color:#64748b;margin:0;">Aún no hay existencias registradas. Registra la primera entrada en Almacén Central.</p>
+            <?php if ($filtroUnidad > 0 && $filtroUnidad !== $idCentral): ?>
+                <p style="color:#64748b;margin:0;">Aún no hay existencias registradas en tu inventario local. Confirma un envío en <strong>Envíos</strong> para sumar stock.</p>
+            <?php else: ?>
+                <p style="color:#64748b;margin:0;">Aún no hay existencias registradas. Registra la primera entrada en Almacén Central.</p>
+            <?php endif; ?>
         <?php else: ?>
             <table class="inv-table">
                 <thead>
