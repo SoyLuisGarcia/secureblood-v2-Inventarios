@@ -16,7 +16,6 @@
                 "shasum": ""
             },
             "time": "2019-12-08T10:32:10+00:00",
-            "published-time": "2019-12-08T10:35:40+00:00",
             "type": "library",
             "installation-source": "dist",
             "autoload": {
@@ -78,7 +77,6 @@
                 "setasign/fpdf": "FPDI will extend this class but as it is also possible to use TCPDF or tFPDF as an alternative. There's no fixed dependency configured."
             },
             "time": "2026-12-16T10:06:59+00:00",
-            "published-time": "2026-12-16T10:09:25+00:00",
             "type": "library",
             "installation-source": "source",
             "autoload": {
