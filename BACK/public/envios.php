@@ -54,6 +54,12 @@ foreach ($destUids as $duid) {
 $envios = [];
 $detallesPorEnvio = [];
 try {
+    $perPageEv = 10;
+$pageEv = max(1, (int)($_GET['p'] ?? 1));
+$offsetEv = ($pageEv - 1) * $perPageEv;
+$totalEv = 0;
+try { $totalEv = (int)$db->query("SELECT COUNT(*) FROM envios")->fetchColumn(); } catch (Throwable $te) {}
+$totalPagesEv = max(1, (int)ceil($totalEv / $perPageEv));
     $envios = $db->query("
         SELECT e.*, u.nombre AS unidad_destino
         FROM envios e
@@ -61,12 +67,6 @@ try {
         ORDER BY e.id DESC LIMIT $perPageEv OFFSET $offsetEv
     ")->fetchAll(PDO::FETCH_ASSOC);
 
-$perPageEv = 10;
-$pageEv = max(1, (int)($_GET['p'] ?? 1));
-$offsetEv = ($pageEv - 1) * $perPageEv;
-$totalEv = 0;
-try { $totalEv = (int)$db->query("SELECT COUNT(*) FROM envios")->fetchColumn(); } catch (Throwable $te) {}
-$totalPagesEv = max(1, (int)ceil($totalEv / $perPageEv));
     foreach ($envios as $ev) {
         $eid = (int)$ev['id'];
         $items = [];
