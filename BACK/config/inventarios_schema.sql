@@ -20,14 +20,14 @@ CREATE TABLE IF NOT EXISTS unidades (
 
 INSERT IGNORE INTO unidades (codigo, nombre, tipo) VALUES
 ('CEN-00', 'Almacén Central', 'central'),
-('HOSP-01', 'Unidad Hospitalaria 1', 'hospital'),
-('HOSP-02', 'Unidad Hospitalaria 2', 'hospital'),
-('HOSP-03', 'Unidad Hospitalaria 3', 'hospital'),
-('HOSP-04', 'Unidad Hospitalaria 4', 'hospital'),
-('HOSP-05', 'Unidad Hospitalaria 5', 'hospital'),
-('HOSP-06', 'Unidad Hospitalaria 6', 'hospital'),
-('HOSP-07', 'Unidad Hospitalaria 7', 'hospital'),
-('HOSP-08', 'Unidad Hospitalaria 8', 'hospital'),
+('HOSP-01', 'Hospital Gilberto Gomez Maza', 'hospital'),
+('HOSP-02', 'HG Maria Ignacia Gandulfo Comitán', 'hospital'),
+('HOSP-03', 'Hospital de la Mujer Comitán', 'hospital'),
+('HOSP-04', 'HG Palenque', 'hospital'),
+('HOSP-05', 'HG Bicentenario Villaflores', 'hospital'),
+('HOSP-06', 'HG Tapachula', 'hospital'),
+('HOSP-07', 'HG Reforma', 'hospital'),
+('HOSP-08', 'HMN Dr. Rafael Pascacio Gamboa', 'hospital'),
 ('HOSP-09', 'Unidad Hospitalaria 9', 'hospital');
 
 -- 2. Catálogo de insumos
