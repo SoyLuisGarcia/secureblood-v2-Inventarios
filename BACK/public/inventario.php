@@ -253,7 +253,7 @@ require_once __DIR__ . "/layout/header.php";
     <?php endif; ?>
 
     <div class="inv-card">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;color:#64748b;">
             <h3 style="margin:0;"><?= ($filtroUnidad > 0 && $filtroUnidad !== $idCentral) ? 'Mi Inventario Local — Existencias por Lote y Caducidad (FEFO)' : 'Existencias por Lote y Caducidad (FEFO)' ?></h3>
             <?php if (!$puedeOperarAlmacen && $rolUser !== 'consulta'): ?>
                 <a href="solicitudes.php" class="btn-inv btn-in" style="text-decoration:none;">+ Solicitar insumos</a>
