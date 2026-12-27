@@ -3,8 +3,8 @@
 /* ============================= */
 
 :root{
-    --primary-color:#2006c5;
-    --secondary-color:#2006c5;
+    --primary-color:hsl(0, 0%, 95%);
+    --secondary-color:#dbd8ee;
     --background-color:#f4f8fb;
     --card-color:#ffffff;
     --text-color:#1b1b1b;
