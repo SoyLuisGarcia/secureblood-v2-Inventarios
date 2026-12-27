@@ -184,7 +184,7 @@ require_once __DIR__ . "/layout/header.php";
         <div class="kpi-card">
             <div>
                 <div class="kpi-num"><?= $stockCentral ?></div>
-                <div class="kpi-lbl"><?= \ ? 'Almacén Central' : 'Mi Stock Local' ?></div>
+                <div class="kpi-lbl"><?= $esGlobal ? 'Almacén Central' : 'Mi Stock Local' ?></div>
                 <div class="kpi-sub">Disponibles</div>
             </div>
             <div class="kpi-icon">
