@@ -18,15 +18,97 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['accion'] ?? '') === 'confi
 
             if ($ev && strtolower((string)$ev['estado']) !== 'recibido') {
                 $db->beginTransaction();
-                $stUp = $db->prepare("UPDATE envios SET estado = 'recibido' WHERE id = ?");
-                $stUp->execute([$envioId]);
+                // Asegurar columnas recibido_por y fecha_recepcion
+                try { $db->exec("ALTER TABLE envios ADD COLUMN recibido_por INT NULL"); } catch (Throwable $te) {}
+                try { $db->exec("ALTER TABLE envios ADD COLUMN fecha_recepcion DATETIME NULL"); } catch (Throwable $te) {}
+                $uidConfirma = (int)($_SESSION['usuario_id'] ?? $_SESSION['usuario']['id'] ?? $_SESSION['user']['id'] ?? 1);
+                $estadoRecInput = trim((string)($_POST['estado_recepcion'] ?? 'completo'));
+                $obsRecInput = trim((string)($_POST['obs_recepcion'] ?? ''));
+                if ($estadoRecInput === 'con_observaciones' && $obsRecInput !== '') {
+                    $obsFinal = trim((string)($ev['observaciones'] ?? ''));
+                    $obsNueva = "[INCIDENCIA] " . $obsRecInput;
+                    $obsGuardar = $obsFinal !== '' ? ($obsFinal . " | " . $obsNueva) : $obsNueva;
+                    $stUp = $db->prepare("UPDATE envios SET estado = 'recibido', observaciones = ?, recibido_por = ?, fecha_recepcion = NOW() WHERE id = ?");
+                    $stUp->execute([$obsGuardar, $uidConfirma, $envioId]);
+                } else {
+                    $stUp = $db->prepare("UPDATE envios SET estado = 'recibido', recibido_por = ?, fecha_recepcion = NOW() WHERE id = ?");
+                    $stUp->execute([$uidConfirma, $envioId]);
+                }
+
+                // Sincronizar estatus en tabla solicitudes (de 'en_envio' -> 'surtida')
+                $folioSol = transformarFolio((string)$ev['folio'], 'SOL');
+                $stUpSol = $db->prepare("UPDATE solicitudes SET estado = 'surtida' WHERE folio = ?");
+                $stUpSol->execute([$folioSol]);
+
+                // Sumar insumos recibidos a existencias de la unidad destino
+                $unidadDestId = (int)($ev['unidad_destino_id'] ?? 0);
+                if ($unidadDestId > 0) {
+                    $stDetSum = $db->prepare("SELECT insumo_id, lote_id, cantidad_enviada FROM envio_detalles WHERE envio_id = ?");
+                    $stDetSum->execute([$envioId]);
+                    $detallesSum = $stDetSum->fetchAll(PDO::FETCH_ASSOC);
+                    foreach ($detallesSum as $ds) {
+                        $insIdSum  = (int)($ds['insumo_id'] ?? 0);
+                        $cantSum   = (int)($ds['cantidad_enviada'] ?? 0);
+                        $loteIdSum = (int)($ds['lote_id'] ?? 0);
+                        if ($insIdSum <= 0 || $cantSum <= 0) continue;
+
+                        if ($loteIdSum <= 0) {
+                            $stL = $db->prepare("SELECT id FROM insumo_lotes WHERE insumo_id = ? ORDER BY fecha_caducidad ASC LIMIT 1");
+                            $stL->execute([$insIdSum]);
+                            $loteIdSum = (int)$stL->fetchColumn();
+                        }
+
+                        if ($loteIdSum > 0) {
+                            $stExU = $db->prepare("SELECT id FROM existencias WHERE unidad_id = ? AND insumo_id = ? AND lote_id = ? LIMIT 1");
+                            $stExU->execute([$unidadDestId, $insIdSum, $loteIdSum]);
+                            $exIdU = (int)$stExU->fetchColumn();
+                            if ($exIdU > 0) {
+                                $db->prepare("UPDATE existencias SET cantidad = cantidad + ? WHERE id = ?")->execute([$cantSum, $exIdU]);
+                            } else {
+                                $db->prepare("INSERT INTO existencias (unidad_id, insumo_id, lote_id, cantidad) VALUES (?, ?, ?, ?)")
+                                   ->execute([$unidadDestId, $insIdSum, $loteIdSum, $cantSum]);
+                            }
+                            try {
+                                $db->prepare("INSERT INTO movimientos_inventario (unidad_id, insumo_id, lote_id, tipo, cantidad, referencia_tipo, referencia_id, observaciones, usuario_id) VALUES (?, ?, ?, 'recepcion', ?, 'envio', ?, ?, ?)")
+                                   ->execute([$unidadDestId, $insIdSum, $loteIdSum, $cantSum, $envioId, 'Recepcion confirmada de envio', $uidConfirma]);
+                            } catch (Throwable $tm) {}
+                        }
+                    }
+                }
                 $db->commit();
 
                 if (function_exists('crearNotificacion')) {
                     try {
                         $folioRec = transformarFolio((string)$ev['folio'], 'REC');
-                        crearNotificacion($db, 'almacen', "Envío {$ev['folio']} confirmado como recibido ({$folioRec}).");
-                    } catch (Exception $ne) {}
+                        $uidActual = (int)($_SESSION['usuario_id'] ?? $_SESSION['usuario']['id'] ?? 1);
+$destUids = [$uidActual];
+try {
+    if (!empty($ev['unidad_destino_id'])) {
+        $stDest = $db->prepare("SELECT id FROM users WHERE unidad_id = ?");
+        $stDest->execute([(int)$ev['unidad_destino_id']]);
+        foreach ($stDest->fetchAll(PDO::FETCH_COLUMN) as $duid) {
+            $duid = (int)$duid;
+            if ($duid > 0 && !in_array($duid, $destUids, true)) $destUids[] = $duid;
+        }
+    }
+    $stAdmins = $db->query("SELECT id FROM users WHERE LOWER(TRIM(rol)) IN ('admin', 'administrador', 'almacen')");
+    if ($stAdmins) {
+        foreach ($stAdmins->fetchAll(PDO::FETCH_COLUMN) as $auid) {
+            $auid = (int)$auid;
+            if ($auid > 0 && !in_array($auid, $destUids, true)) $destUids[] = $auid;
+        }
+    }
+    if (false) {
+        foreach ([] as $duid) {
+            $duid = (int)$duid;
+            if ($duid > 0 && !in_array($duid, $destUids, true)) $destUids[] = $duid;
+        }
+    }
+} catch (Throwable $ue) {}
+foreach ($destUids as $duid) {
+    crearNotificacion($db, $duid, 'recepcion', 'media', 'Recepción confirmada', "Envío {$ev['folio']} confirmado como recibido ({$folioRec}).", 'envios.php');
+}
+                    } catch (Throwable $ne) {}
                 }
                 $msgOk = "Recepción confirmada para el envío {$ev['folio']}.";
             }
@@ -40,11 +122,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['accion'] ?? '') === 'confi
 $envios = [];
 $detallesPorEnvio = [];
 try {
+    $perPageEv = 10;
+$pageEv = max(1, (int)($_GET['p'] ?? 1));
+$offsetEv = ($pageEv - 1) * $perPageEv;
+$totalEv = 0;
+try { $totalEv = (int)$db->query("SELECT COUNT(*) FROM envios")->fetchColumn(); } catch (Throwable $te) {}
+$totalPagesEv = max(1, (int)ceil($totalEv / $perPageEv));
     $envios = $db->query("
         SELECT e.*, u.nombre AS unidad_destino
         FROM envios e
         LEFT JOIN unidades u ON u.id = e.unidad_destino_id
-        ORDER BY e.id DESC LIMIT 100
+        ORDER BY e.id DESC LIMIT $perPageEv OFFSET $offsetEv
     ")->fetchAll(PDO::FETCH_ASSOC);
 
     foreach ($envios as $ev) {
@@ -129,6 +217,7 @@ require_once __DIR__ . "/layout/header.php";
           <tr>
             <th>Folio</th>
             <th>Unidad destino</th>
+            <th>Insumos / Descripción</th>
             <th>Fecha</th>
             <th>Estado</th>
             <th>Acciones</th>
@@ -144,6 +233,20 @@ require_once __DIR__ . "/layout/header.php";
             <tr>
               <td><strong><?= e($ev['folio']) ?></strong></td>
               <td><?= e($ev['unidad_destino'] ?: '—') ?></td>
+              <td style="font-size:12.5px;color:#334155;">
+                <?php
+                  $listaDet = $detallesPorEnvio[$eid] ?? [];
+                  if (!empty($listaDet)) {
+                    foreach ($listaDet as $dItem) {
+                      $nomItem = e($dItem['insumo_nombre'] ?? 'Insumo');
+                      $cantItem = (int)($dItem['cantidad'] ?? 0);
+                      echo "• {$nomItem}: <strong>{$cantItem}</strong><br>";
+                    }
+                  } else {
+                    echo e($ev['observaciones'] ?? '—');
+                  }
+                ?>
+              </td>
               <td><?= e($ev['fecha_envio'] ?? '—') ?></td>
               <td>
                 <span class="ev-badge <?= $esRecibido ? 'ev-st-ok' : 'ev-st-tr' ?>">
@@ -160,11 +263,11 @@ require_once __DIR__ . "/layout/header.php";
                   <?php endif; ?>
                   <!-- <a href="envio_pdf.php?id=<?= $eid ?>" target="_blank" class="ev-btn ev-btn-pdf"> -->
                   <!-- <a href="../reportes/reporte_atr.php?id=<?= $eid ?>" target="_blank" class="ev-btn ev-btn-pdf"> -->
-                  <a href="envio_pdf_atr.php?id=<?= (int)$eid ?>"
-                    target="_blank"
-                    class="ev-btn ev-btn-pdf">
-                      PDF comprobante
-                  </a>
+                  <?php if ($esRecibido): ?>
+                    <a href="recepciones.php?buscar=<?= urlencode($ev['folio'] ?? '') ?>" class="ev-btn ev-btn-pdf">
+                      Ver en Recepciones
+                    </a>
+                  <?php endif; ?>
                 </div>
               </td>
             </tr>
@@ -187,6 +290,14 @@ require_once __DIR__ . "/layout/header.php";
       <form method="POST" style="display:flex;justify-content:flex-end;gap:10px;">
         <input type="hidden" name="accion" value="confirmar_envio">
         <input type="hidden" name="envio_id" id="mcEnvioId" value="">
+        <div style="width:100%;margin-bottom:10px;text-align:left;">
+          <label style="display:block;font-size:12.5px;font-weight:600;color:#334155;margin-bottom:4px;">Estado de la entrega:</label>
+          <select name="estado_recepcion" id="mcEstadoRec" onchange="toggleObsRec()" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;">
+            <option value="completo">Recibido completo (sin incidencias)</option>
+            <option value="con_observaciones">Recibido con observaciones / faltantes</option>
+          </select>
+          <textarea name="obs_recepcion" id="mcObsRec" rows="2" placeholder="Describe qué insumo faltó o llegó con detalle..." style="display:none;width:100%;margin-top:8px;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;box-sizing:border-box;"></textarea>
+        </div>
         <button type="button" onclick="cerrarConfirmar()" class="ev-btn ev-btn-pdf">Cancelar</button>
         <button type="submit" class="ev-btn ev-btn-ok">Confirmar que todo está bien</button>
       </form>
@@ -217,6 +328,7 @@ function abrirConfirmar(id, folio, unidad, items) {
 function cerrarConfirmar() {
   document.getElementById('modalConfEnv').classList.remove('open');
 }
+function toggleObsRec(){var s=document.getElementById('mcEstadoRec'),t=document.getElementById('mcObsRec');if(s&&t){t.style.display=(s.value==='con_observaciones')?'block':'none';t.required=(s.value==='con_observaciones');}}
 </script>
 
 <?php require_once __DIR__ . "/layout/footer.php"; ?>

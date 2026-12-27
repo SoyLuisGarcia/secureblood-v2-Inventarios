@@ -1,7 +1,7 @@
 
 <?php
 
-require_once '../models/Inventario.php';
+require_once __DIR__ . '/../models/Inventario.php';
 
 class InventarioController {
 

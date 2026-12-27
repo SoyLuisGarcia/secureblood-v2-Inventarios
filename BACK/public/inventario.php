@@ -15,15 +15,17 @@ if (!in_array($rolUser, ['admin', 'administrador', 'almacen', 'responsable_unida
 
 $puedeOperarAlmacen = in_array($rolUser, ['admin', 'administrador', 'almacen'], true);
 $filtroUnidad       = isset($_GET['unidad_id']) ? (int)$_GET['unidad_id'] : 0;
+
 if (!$puedeOperarAlmacen && $rolUser !== 'consulta' && $unidadId > 0) {
     $filtroUnidad = $unidadId;
 }
 
-$msg = '';
-$err = '';
+$msg = $_GET['ok'] ?? '';
+$err = $_GET['err'] ?? '';
 
 // Obtener ID de Almacén Central
 $idCentral = (int)$db->query("SELECT id FROM unidades WHERE tipo='central' ORDER BY id ASC LIMIT 1")->fetchColumn();
+
 
 // Procesar formularios POST (Entrada / Salida-Envío)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $puedeOperarAlmacen) {
@@ -111,8 +113,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $puedeOperarAlmacen) {
                ->execute([$idCentral, $insumoId, $loteId, 'envio', $cantidad, 'envio', $envioId, "Folio {$folio}: " . ($obs ?: 'Envío a unidad'), $userId]);
 
             $db->commit();
-            if (isset($folioEnvio) && function_exists('notificarEnvioConfirmado')) { try { notificarEnvioConfirmado($db, $folioEnvio, $unidadDestinoId ?? null); } catch (Exception $ne) {} }
-            $msg = "Envío registrado con folio {$folio} (estado: En tránsito).";
+            if (function_exists('notificarEnvioConfirmado')) { try { notificarEnvioConfirmado($db, $folio, $destinoId ?? null); } catch (Exception $ne) {} }
+            header("Location: inventario.php?ok=" . urlencode("Envío registrado con folio {$folio} (estado: En tránsito)."));
+            exit;
         }
     } catch (Exception $e) {
         if ($db->inTransaction()) { $db->rollBack(); }
@@ -209,7 +212,9 @@ require_once __DIR__ . "/layout/header.php";
     <?php if ($msg): ?><div class="alert-ok"><?= htmlspecialchars($msg) ?></div><?php endif; ?>
     <?php if ($err): ?><div class="alert-err"><?= htmlspecialchars($err) ?></div><?php endif; ?>
 
-    <div class="inv-kpis">
+    <!-- SOLO_ALMACEN_START -->
+<?php if ($puedeOperarAlmacen): ?>
+<div class="inv-kpis">
         <div class="inv-kpi" style="border-top-color:#0891b2;display:flex;justify-content:space-between;align-items:center;">
             <div>
                 <div class="n"><?= $totContraste ?></div>
@@ -259,10 +264,19 @@ require_once __DIR__ . "/layout/header.php";
     </div>
     <?php endif; ?>
 
-    <div class="c">
-        <h3>Existencias por Lote y Caducidad (FEFO)</h3>
+    <div class="inv-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
+            <h3 style="margin:0;"><?= ($filtroUnidad > 0 && $filtroUnidad !== $idCentral) ? 'Mi Inventario Local — Existencias por Lote y Caducidad (FEFO)' : 'Existencias por Lote y Caducidad (FEFO)' ?></h3>
+            <?php if (!$puedeOperarAlmacen && $rolUser !== 'consulta'): ?>
+                <a href="solicitudes.php" class="btn-inv btn-in" style="text-decoration:none;">+ Solicitar insumos</a>
+            <?php endif; ?>
+        </div>
         <?php if (empty($existencias)): ?>
-            <p style="color:#64748b;margin:0;">Aún no hay existencias registradas. Registra la primera entrada en Almacén Central.</p>
+            <?php if ($filtroUnidad > 0 && $filtroUnidad !== $idCentral): ?>
+                <p style="color:#64748b;margin:0;">Aún no hay existencias registradas en tu inventario local. Confirma un envío en <strong>Envíos</strong> para sumar stock.</p>
+            <?php else: ?>
+                <p style="color:#64748b;margin:0;">Aún no hay existencias registradas. Registra la primera entrada en Almacén Central.</p>
+            <?php endif; ?>
         <?php else: ?>
             <table class="inv-table">
                 <thead>
@@ -291,7 +305,10 @@ require_once __DIR__ . "/layout/header.php";
         <?php endif; ?>
     </div>
 
-    <div class="inv-card">
+    
+<?php endif; ?>
+<!-- SOLO_ALMACEN_END -->
+<div class="inv-card">
         <h3>Kardex — Últimos Movimientos Registrados</h3>
         <?php if (empty($kardex)): ?>
             <p style="color:#64748b;margin:0;">Aún no hay movimientos en el Kardex.</p>

@@ -10,8 +10,8 @@ $unidadSesion = (int)($_SESSION['unidad_id'] ?? ($_SESSION['user']['unidad_id'] 
 $rolActual    = strtolower(trim($_SESSION['rol'] ?? ($_SESSION['user']['rol'] ?? '')));
 $esAlmacenOAdmin = in_array($rolActual, ['admin', 'administrador', 'almacen'], true);
 
-$msgOk = '';
-$msgErr = '';
+$msgOk = $_GET['ok'] ?? '';
+$msgErr = $_GET['err'] ?? '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $accion = $_POST['accion'] ?? '';
@@ -66,7 +66,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     } catch (\Throwable $ne) {}
                 }
 
-                $msgOk = "Solicitud {$folioSol} enviada a Almacén (" . count($items) . " insumo(s)).";
+                header("Location: solicitudes.php?ok=" . urlencode("Solicitud {$folioSol} enviada a Almacén (" . count($items) . " insumo(s)).")); exit;
             } catch (Exception $e) {
                 if ($db->inTransaction()) $db->rollBack();
                 $msgErr = 'No se pudo guardar la solicitud: ' . $e->getMessage();
@@ -101,6 +101,62 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     }
 
                     if ($accion === 'enviar') {
+                        // Registrar salida en Kardex (movimientos_inventario) por cada insumo de la solicitud
+                        try {
+                            $stDetSol = $db->prepare("SELECT insumo_id, cantidad_solicitada FROM solicitud_detalles WHERE solicitud_id = ?");
+                            $stDetSol->execute([$solId]);
+                            $detsSol = $stDetSol->fetchAll(PDO::FETCH_ASSOC);
+
+                            $unidadDest = $solRow['unidad_solicitante_id'] ?: null;
+                            $obsMov = "Folio {$folio}: Envío desde solicitud";
+                            $uidMov = $usuarioId ?: null;
+
+                            // Obtener unidad origen (Almacén Central = 1 por defecto)
+                            $idCentralSol = 1;
+                            try {
+                                $stCen = $db->query("SELECT id FROM unidades WHERE LOWER(nombre) LIKE '%central%' OR LOWER(nombre) LIKE '%almacen%' LIMIT 1");
+                                $cenRow = $stCen ? $stCen->fetchColumn() : false;
+                                if ($cenRow) $idCentralSol = (int)$cenRow;
+                            } catch (Throwable $ec) {}
+
+                            // 1) Crear registro en tabla envios para que aparezca en envios.php y recepciones.php
+                            $folioEnv = transformarFolio((string)$folio, 'ENV');
+                            $insEnv = $db->prepare("INSERT INTO envios (folio, unidad_origen_id, unidad_destino_id, estado, usuario_id, observaciones) VALUES (?,?,?,'en_transito',?,?)");
+                            $insEnv->execute([$folioEnv, $idCentralSol, $unidadDest, $uidMov, $obsMov]);
+                            $nuevoEnvioId = (int)$db->lastInsertId();
+
+                            $insEnvDet = $db->prepare("INSERT INTO envio_detalles (envio_id, insumo_id, lote_id, cantidad_enviada) VALUES (?,?,?,?)");
+                            $insMov = $db->prepare("
+                                INSERT INTO movimientos_inventario (unidad_id, insumo_id, tipo, cantidad, referencia_tipo, referencia_id, observaciones, usuario_id)
+                                VALUES (?, ?, 'envio', ?, 'envio', ?, ?, ?)
+                            ");
+
+                            foreach ($detsSol as $ds) {
+                                $insIdTmp = (int)$ds['insumo_id'];
+                                $cantTmp  = (int)$ds['cantidad_solicitada'];
+                                // Buscar un lote activo si existe
+                                $loteIdTmp = null;
+                                try {
+                                    $stLote = $db->prepare("SELECT id FROM lotes WHERE insumo_id = ? ORDER BY id DESC LIMIT 1");
+                                    $stLote->execute([$insIdTmp]);
+                                    $lVal = $stLote->fetchColumn();
+                                    if ($lVal) $loteIdTmp = (int)$lVal;
+                                } catch (Throwable $el) {}
+
+                                $insEnvDet->execute([$nuevoEnvioId, $insIdTmp, $loteIdTmp, $cantTmp]);
+                                $insMov->execute([
+                                    $unidadDest,
+                                    $insIdTmp,
+                                    $cantTmp,
+                                    $nuevoEnvioId,
+                                    $obsMov,
+                                    $uidMov
+                                ]);
+                            }
+                        } catch (Exception $eKdx) {
+                            // No bloquear la redirección si difiere el esquema
+                        }
+
                         $raiz = extraerRaizFolio((string)$folio);
                         header("Location: envios.php?folio=" . urlencode($raiz));
                         exit;
@@ -119,7 +175,18 @@ $unidades = [];
 $insumos = [];
 try {
     $unidades = $db->query("SELECT id, nombre FROM unidades ORDER BY id ASC")->fetchAll(PDO::FETCH_ASSOC);
-    $insumos  = $db->query("SELECT id, clave, nombre, unidad_medida FROM insumos WHERE activo = 1 ORDER BY nombre ASC")->fetchAll(PDO::FETCH_ASSOC);
+    $insumos  = $db->query("
+        SELECT i.id, i.clave, i.nombre, i.unidad_medida, i.stock_minimo,
+               COALESCE((
+                   SELECT SUM(e.cantidad)
+                   FROM existencias e
+                   INNER JOIN unidades u ON u.id = e.unidad_id
+                   WHERE e.insumo_id = i.id AND u.tipo = 'central'
+               ), 0) AS stock_central
+        FROM insumos i
+        WHERE i.activo = 1
+        ORDER BY i.nombre ASC
+    ")->fetchAll(PDO::FETCH_ASSOC);
 } catch (Exception $e) {}
 
 $solicitudes = [];
@@ -137,7 +204,19 @@ try {
         $sql .= " WHERE s.unidad_solicitante_id = ?";
         $params[] = $unidadSesion;
     }
-    $sql .= " ORDER BY s.id DESC LIMIT 100";
+    $porPagina = 10;
+    $pagina = max(1, (int)($_GET['p'] ?? 1));
+    $offset = ($pagina - 1) * $porPagina;
+    $sqlCount = "SELECT COUNT(*) FROM solicitudes s " . (str_contains($sql, 'WHERE') ? substr($sql, strpos($sql, 'WHERE')) : '');
+    $stCount = $db->prepare($sqlCount);
+    $stCount->execute($params);
+    $totalSolicitudes = (int)$stCount->fetchColumn();
+    $totalPaginas = max(1, (int)ceil($totalSolicitudes / $porPagina));
+    if ($pagina > $totalPaginas) {
+        $pagina = $totalPaginas;
+        $offset = ($pagina - 1) * $porPagina;
+    }
+    $sql .= " ORDER BY s.id DESC LIMIT {$porPagina} OFFSET {$offset}";
 
     $stList = $db->prepare($sql);
     $stList->execute($params);
@@ -323,6 +402,19 @@ require_once __DIR__ . "/layout/header.php";
                     <?php endforeach; ?>
                 </tbody>
             </table>
+            <?php if (($totalPaginas ?? 1) > 1): ?>
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-top:1px solid #e2e8f0;background:#f8fafc;font-size:13px;color:#475569;">
+                <span>Mostrando página <strong><?= (int)$pagina ?></strong> de <strong><?= (int)$totalPaginas ?></strong> (<?= (int)$totalSolicitudes ?> solicitudes)</span>
+                <div style="display:flex;gap:8px;">
+                    <?php if ($pagina > 1): ?>
+                        <a href="?p=<?= $pagina - 1 ?>" style="padding:6px 12px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#0f172a;text-decoration:none;font-weight:600;">&laquo; Anterior</a>
+                    <?php endif; ?>
+                    <?php if ($pagina < $totalPaginas): ?>
+                        <a href="?p=<?= $pagina + 1 ?>" style="padding:6px 12px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#0f172a;text-decoration:none;font-weight:600;">Siguiente &raquo;</a>
+                    <?php endif; ?>
+                </div>
+            </div>
+            <?php endif; ?>
         </div>
     <?php endif; ?>
 </div>
@@ -355,7 +447,7 @@ require_once __DIR__ . "/layout/header.php";
                         <select name="insumo_id[]" required>
                             <option value="">Selecciona insumo...</option>
                             <?php foreach ($insumos as $in): ?>
-                                <option value="<?= (int)$in['id'] ?>"><?= e($in['clave'] . ' - ' . $in['nombre']) ?></option>
+                                <option value="<?= (int)$in['id'] ?>"><?= e($in['clave'] . ' - ' . $in['nombre'] . ' [' . ((int)($in['stock_central'] ?? 0) <= 0 ? 'Sin stock' : ((int)($in['stock_central'] ?? 0) <= (int)($in['stock_minimo'] ?? 0) ? 'Stock bajo' : 'Disponible')) . ']') ?></option>
                             <?php endforeach; ?>
                         </select>
                         <input type="number" name="cantidad[]" min="1" value="1" required>
@@ -381,7 +473,7 @@ require_once __DIR__ . "/layout/header.php";
 </div>
 
 <script>
-const tplOpciones = `<?= implode('', array_map(fn($in) => '<option value="' . (int)$in['id'] . '">' . e($in['clave'] . ' - ' . $in['nombre']) . '</option>', $insumos)) ?>`;
+const tplOpciones = `<?= implode('', array_map(fn($in) => '<option value="' . (int)$in['id'] . '">' . e($in['clave'] . ' - ' . $in['nombre'] . ' [' . ((int)($in['stock_central'] ?? 0) <= 0 ? 'Sin stock' : ((int)($in['stock_central'] ?? 0) <= (int)($in['stock_minimo'] ?? 0) ? 'Stock bajo' : 'Disponible')) . ']') . '</option>', $insumos)) ?>`;
 function agregarFila() {
     const cont = document.getElementById('listaInsumosSol');
     const div = document.createElement('div');

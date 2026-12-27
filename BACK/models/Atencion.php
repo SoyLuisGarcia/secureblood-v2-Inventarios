@@ -17,17 +17,18 @@ class Atencion
         return $st->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    public function listarInsumosConStock(int $unidadId): array
+public function listarInsumosConStock(int $unidadId): array
     {
         $sql = "
-            SELECT i.id, i.clave, i.nombre, i.unidad_medida, i.stock_minimo,
+            SELECT i.id, i.clave, i.nombre, i.categoria, i.unidad_medida, i.stock_minimo,
                    e.lote_id, l.numero_lote,
-                   COALESCE(e.cantidad, 0) AS cantidad_disponible
+                   COALESCE(e.cantidad, 0) AS cantidad_disponible,
+                   COALESCE((SELECT SUM(ex.cantidad) FROM existencias ex WHERE ex.insumo_id = i.id), 0) AS stock_total
             FROM insumos i
             LEFT JOIN existencias e ON e.insumo_id = i.id AND e.unidad_id = ?
             LEFT JOIN insumo_lotes l ON l.id = e.lote_id
             WHERE i.activo = 1
-            ORDER BY i.nombre ASC, l.fecha_caducidad ASC
+            ORDER BY i.clave ASC, l.fecha_caducidad ASC
         ";
         $st = $this->conexion->prepare($sql);
         $st->execute([$unidadId]);
