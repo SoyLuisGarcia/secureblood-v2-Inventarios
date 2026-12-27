@@ -100,8 +100,8 @@ if (in_array($userRol, ['admin', 'administrador', 'almacen', 'responsable_unidad
     } catch (Exception $e) {}
 }
 
-$pageTitle = $pageTitle ?? '';
-$pageSub   = $pageSub   ?? '';
+//$pageTitle = $pageTitle ?? '';
+//$pageSub   = $pageSub   ?? '';
 $active    = $active    ?? '';
 
 $etiquetasRol = [
@@ -345,7 +345,7 @@ header.adm-top button.btn-toggle:hover { background: rgba(255, 255, 255, 0.35); 
                 <h1><?= e($pageTitle) ?></h1>
                 <?php if ($pageSub): ?><p><?= e($pageSub) ?></p><?php endif; ?>
             </div>
-            <div class="crumbs"><b>ATR: Diagnostic Center</b> / <?= e($pageTitle) ?></div>
+            <div class="crumbs"><b>ATR: Diagnostic Center</b> / <?= e($active) ?></div>
         </div>
 
 <script>
