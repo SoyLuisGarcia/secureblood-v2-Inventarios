@@ -173,9 +173,9 @@ $kardex = $db->query("
     LIMIT 25
 ")->fetchAll(PDO::FETCH_ASSOC);
 
-$pageTitle = "Inventario de Insumos ATR";
-$pageSub   = "Control de existencias por lote, caducidad y Kardex auditable";
-$active    = "inventario";
+// $pageTitle = "Inventario de Insumos ATR";
+// $pageSub   = "Control de existencias por lote, caducidad y Kardex auditable";
+// $active    = "inventario";
 
 require_once __DIR__ . "/layout/header.php";
 ?>

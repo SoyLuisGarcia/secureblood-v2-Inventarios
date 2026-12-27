@@ -95,7 +95,7 @@ if (in_array($userRol, ['admin', 'administrador', 'almacen', 'responsable_unidad
     } catch (Exception $e) {}
 }
 
-$pageTitle = $pageTitle ?? 'Panel';
+$pageTitle = $pageTitle ?? '';
 $pageSub   = $pageSub   ?? '';
 $active    = $active    ?? '';
 
