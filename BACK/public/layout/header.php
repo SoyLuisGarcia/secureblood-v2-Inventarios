@@ -383,16 +383,58 @@ document.addEventListener("DOMContentLoaded", function() {
         });
     }
 
-    if (toggleBtn && app) {
-        toggleBtn.addEventListener("click", function() {
-            if (window.innerWidth <= 800) {
-                app.classList.toggle("mobile-open");
-            } else {
-                app.classList.toggle("collapsed");
-                localStorage.setItem("sys_sidebar_collapsed", app.classList.contains("collapsed") ? "true" : "false");
-            }
-        });
+    // if (toggleBtn && app) {
+    //     toggleBtn.addEventListener("click", function() {
+    //         if (window.innerWidth <= 800) {
+    //             app.classList.toggle("mobile-open");
+    //         } else {
+    //             app.classList.toggle("collapsed");
+    //             localStorage.setItem("sys_sidebar_collapsed", app.classList.contains("collapsed") ? "true" : "false");
+    //         }
+    //     });
+    // }
+
+    try {
+
+    // Recuperar estado guardado
+    const savedState = localStorage.getItem('sidebarCollapsed');
+
+    if (savedState === '1') {
+        app.classList.add('collapsed');
+    } else {
+        app.classList.remove('collapsed');
     }
+
+} catch(e) {}
+
+// Control del sidebar
+if (toggleBtn && app) {
+
+    toggleBtn.addEventListener('click', function(e) {
+
+        e.preventDefault();
+
+        if (window.innerWidth <= 800) {
+
+            app.classList.toggle('mobile-open');
+
+        } else {
+
+            app.classList.toggle('collapsed');
+
+            try {
+                localStorage.setItem(
+                    'sidebarCollapsed',
+                    app.classList.contains('collapsed') ? '1' : '0'
+                );
+            } catch(e) {}
+
+        }
+
+    });
+
+}
+
 
     if (overlay && app) {
         overlay.addEventListener("click", function() {
