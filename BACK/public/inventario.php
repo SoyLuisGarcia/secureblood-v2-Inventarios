@@ -176,7 +176,7 @@ $kardex = $db->query("
 
 // $pageTitle = "Inventario de Insumos ATR";
 // $pageSub   = "Control de existencias por lote, caducidad y Kardex auditable";
-// $active    = "inventario";
+$active    = "Inventario";
 
 require_once __DIR__ . "/layout/header.php";
 ?>

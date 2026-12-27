@@ -239,11 +239,11 @@ try {
     $msgErr = $msgErr ?: ('No se pudo consultar solicitudes: ' . $e->getMessage());
 }
 
-$pageTitle = $esAlmacenOAdmin ? "Bandeja de Solicitudes" : "Mis Solicitudes de Insumos";
-$pageSub   = $esAlmacenOAdmin
-    ? "Revisión, aprobación y envío de peticiones de las unidades"
-    : "Solicita múltiples insumos con un solo folio SOL-XXX-AAAA";
-$active    = "solicitudes";
+//$pageTitle = $esAlmacenOAdmin ? "Bandeja de Solicitudes" : "Mis Solicitudes de Insumos";
+// $pageSub   = $esAlmacenOAdmin
+//     ? "Revisión, aprobación y envío de peticiones de las unidades"
+//     : "Solicita múltiples insumos con un solo folio SOL-XXX-AAAA";
+$active    = "Solicitud de Insumos";
 require_once __DIR__ . "/layout/header.php";
 ?>
 
