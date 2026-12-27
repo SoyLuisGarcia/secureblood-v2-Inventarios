@@ -196,7 +196,7 @@ require_once __DIR__ . "/layout/header.php";
 .btn-in  { background: #059669; }
 .btn-out { background: #0284c7; }
 .inv-card { background: #fff; border-radius: 16px; padding: 20px; box-shadow: 0 4px 16px rgba(15,23,42,.06); margin-bottom: 22px; overflow-x: auto; }
-.inv-card h3 { margin: 0 0 14px 0; color: #85e0d9; font-size: 16px; }
+.inv-card h3 { margin: 0 0 14px 0; color: #0f3a8c; font-size: 16px; }
 .inv-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .inv-table th { text-align: left; padding: 10px; border-bottom: 2px solid #e2e8f0; color: #475569; }
 .inv-table td { padding: 10px; border-bottom: 1px solid #f1f5f9; }
@@ -299,7 +299,7 @@ require_once __DIR__ . "/layout/header.php";
     <div class="inv-card">
         <h3>Kardex — Últimos Movimientos Registrados</h3>
         <?php if (empty($kardex)): ?>
-            <p style="color:#64748b;margin:0;">Aún no hay movimientos en el Kardex.</p>
+            <p style="color:#D0F8F0;margin:0;">Aún no hay movimientos en el Kardex.</p>
         <?php else: ?>
             <table class="inv-table">
                 <thead>
