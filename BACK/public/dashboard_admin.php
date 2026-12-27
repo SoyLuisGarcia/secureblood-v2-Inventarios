@@ -28,12 +28,18 @@ function contar($db, $sql, $params = [])
 
 $esGlobal = in_array($rolUser, ['admin', 'administrador', 'almacen', 'consulta'], true);
 
-$stockCentral     = contar($db, "SELECT COALESCE(SUM(e.cantidad),0) FROM existencias e INNER JOIN unidades u ON u.id = e.unidad_id WHERE u.tipo = 'central'");
+$stockCentral     = $esGlobal
+    ? contar($db, "SELECT COALESCE(SUM(e.cantidad),0) FROM existencias e INNER JOIN unidades u ON u.id = e.unidad_id WHERE u.tipo = 'central'")
+    : contar($db, "SELECT COALESCE(SUM(e.cantidad),0) FROM existencias e WHERE e.unidad_id = ?", [$unidadId]);
 $solPendientes    = $esGlobal
     ? contar($db, "SELECT COUNT(*) FROM solicitudes WHERE estado = 'pendiente'")
     : contar($db, "SELECT COUNT(*) FROM solicitudes WHERE estado = 'pendiente' AND unidad_solicitante_id = ?", [$unidadId]);
-$alertasStockBajo = contar($db, "SELECT COUNT(*) FROM (SELECT i.id FROM insumos i LEFT JOIN existencias e ON e.insumo_id = i.id WHERE i.activo = 1 GROUP BY i.id, i.stock_minimo HAVING COALESCE(SUM(e.cantidad),0) <= i.stock_minimo) t");
-$unidadesActivas  = contar($db, "SELECT COUNT(*) FROM unidades WHERE tipo = 'hospital' AND activo = 1");
+$alertasStockBajo = $esGlobal
+    ? contar($db, "SELECT COUNT(*) FROM (SELECT i.id FROM insumos i LEFT JOIN existencias e ON e.insumo_id = i.id WHERE i.activo = 1 GROUP BY i.id, i.stock_minimo HAVING COALESCE(SUM(e.cantidad),0) <= i.stock_minimo) t")
+    : contar($db, "SELECT COUNT(*) FROM (SELECT i.id FROM insumos i LEFT JOIN existencias e ON e.insumo_id = i.id AND e.unidad_id = ? WHERE i.activo = 1 GROUP BY i.id, i.stock_minimo HAVING COALESCE(SUM(e.cantidad),0) <= i.stock_minimo) t", [$unidadId]);
+$unidadesActivas  = $esGlobal
+    ? contar($db, "SELECT COUNT(*) FROM unidades WHERE tipo = 'hospital' AND activo = 1")
+    : contar($db, "SELECT COUNT(*) FROM envios WHERE estado = 'en_transito' AND unidad_destino_id = ?", [$unidadId]);
 
 $unidadesResumen = [];
 try {
@@ -178,7 +184,7 @@ require_once __DIR__ . "/layout/header.php";
         <div class="kpi-card">
             <div>
                 <div class="kpi-num"><?= $stockCentral ?></div>
-                <div class="kpi-lbl">Almacén Central</div>
+                <div class="kpi-lbl"><?= \ ? 'Almacén Central' : 'Mi Stock Local' ?></div>
                 <div class="kpi-sub">Disponibles</div>
             </div>
             <div class="kpi-icon">

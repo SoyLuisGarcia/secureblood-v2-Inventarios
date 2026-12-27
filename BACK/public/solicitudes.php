@@ -175,7 +175,18 @@ $unidades = [];
 $insumos = [];
 try {
     $unidades = $db->query("SELECT id, nombre FROM unidades ORDER BY id ASC")->fetchAll(PDO::FETCH_ASSOC);
-    $insumos  = $db->query("SELECT id, clave, nombre, unidad_medida FROM insumos WHERE activo = 1 ORDER BY nombre ASC")->fetchAll(PDO::FETCH_ASSOC);
+    $insumos  = $db->query("
+        SELECT i.id, i.clave, i.nombre, i.unidad_medida, i.stock_minimo,
+               COALESCE((
+                   SELECT SUM(e.cantidad)
+                   FROM existencias e
+                   INNER JOIN unidades u ON u.id = e.unidad_id
+                   WHERE e.insumo_id = i.id AND u.tipo = 'central'
+               ), 0) AS stock_central
+        FROM insumos i
+        WHERE i.activo = 1
+        ORDER BY i.nombre ASC
+    ")->fetchAll(PDO::FETCH_ASSOC);
 } catch (Exception $e) {}
 
 $solicitudes = [];
@@ -436,7 +447,7 @@ require_once __DIR__ . "/layout/header.php";
                         <select name="insumo_id[]" required>
                             <option value="">Selecciona insumo...</option>
                             <?php foreach ($insumos as $in): ?>
-                                <option value="<?= (int)$in['id'] ?>"><?= e($in['clave'] . ' - ' . $in['nombre']) ?></option>
+                                <option value="<?= (int)$in['id'] ?>"><?= e($in['clave'] . ' - ' . $in['nombre'] . ' [' . ((int)($in['stock_central'] ?? 0) <= 0 ? 'Sin stock' : ((int)($in['stock_central'] ?? 0) <= (int)($in['stock_minimo'] ?? 0) ? 'Stock bajo' : 'Disponible')) . ']') ?></option>
                             <?php endforeach; ?>
                         </select>
                         <input type="number" name="cantidad[]" min="1" value="1" required>
@@ -462,7 +473,7 @@ require_once __DIR__ . "/layout/header.php";
 </div>
 
 <script>
-const tplOpciones = `<?= implode('', array_map(fn($in) => '<option value="' . (int)$in['id'] . '">' . e($in['clave'] . ' - ' . $in['nombre']) . '</option>', $insumos)) ?>`;
+const tplOpciones = `<?= implode('', array_map(fn($in) => '<option value="' . (int)$in['id'] . '">' . e($in['clave'] . ' - ' . $in['nombre'] . ' [' . ((int)($in['stock_central'] ?? 0) <= 0 ? 'Sin stock' : ((int)($in['stock_central'] ?? 0) <= (int)($in['stock_minimo'] ?? 0) ? 'Stock bajo' : 'Disponible')) . ']') . '</option>', $insumos)) ?>`;
 function agregarFila() {
     const cont = document.getElementById('listaInsumosSol');
     const div = document.createElement('div');
