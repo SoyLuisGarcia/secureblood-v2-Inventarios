@@ -20,6 +20,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['accion'] ?? '') === 'confi
                 $db->beginTransaction();
                 $stUp = $db->prepare("UPDATE envios SET estado = 'recibido' WHERE id = ?");
                 $stUp->execute([$envioId]);
+
+                // Sincronizar estatus en tabla solicitudes (de 'en_envio' -> 'surtida')
+                $folioSol = transformarFolio((string)$ev['folio'], 'SOL');
+                $stUpSol = $db->prepare("UPDATE solicitudes SET estado = 'surtida' WHERE folio = ?");
+                $stUpSol->execute([$folioSol]);
                 $db->commit();
 
                 if (function_exists('crearNotificacion')) {
@@ -164,6 +169,20 @@ require_once __DIR__ . "/layout/header.php";
             <tr>
               <td><strong><?= e($ev['folio']) ?></strong></td>
               <td><?= e($ev['unidad_destino'] ?: '—') ?></td>
+              <td style="font-size:12.5px;color:#334155;">
+                <?php
+                  $listaDet = $detallesPorEnvio[$eid] ?? [];
+                  if (!empty($listaDet)) {
+                    foreach ($listaDet as $dItem) {
+                      $nomItem = e($dItem['insumo_nombre'] ?? 'Insumo');
+                      $cantItem = (int)($dItem['cantidad_enviada'] ?? 0);
+                      echo "• {$nomItem}: <strong>{$cantItem}</strong><br>";
+                    }
+                  } else {
+                    echo e($ev['observaciones'] ?? '—');
+                  }
+                ?>
+              </td>
               <td><?= e($ev['fecha_envio'] ?? '—') ?></td>
               <td>
                 <span class="ev-badge <?= $esRecibido ? 'ev-st-ok' : 'ev-st-tr' ?>">
