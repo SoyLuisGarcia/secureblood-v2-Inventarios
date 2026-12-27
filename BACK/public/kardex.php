@@ -41,11 +41,11 @@ try {
         array_push($params, '%' . $buscar . '%', '%' . $buscar . '%', '%' . $buscar . '%', '%' . $buscar . '%', $like);
     }
     if ($fecha_inicio !== '') {
-        $sql .= " AND DATE(m.fecha) >= ?";
+        $sql .= " AND DATE(m.created_at) >= ?";
         $params[] = $fecha_inicio;
     }
     if ($fecha_fin !== '') {
-        $sql .= " AND DATE(m.fecha) <= ?";
+        $sql .= " AND DATE(m.created_at) <= ?";
         $params[] = $fecha_fin;
     }
     if ($unidad_id !== '') {
