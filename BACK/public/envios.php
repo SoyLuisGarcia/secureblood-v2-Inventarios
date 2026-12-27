@@ -18,8 +18,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['accion'] ?? '') === 'confi
 
             if ($ev && strtolower((string)$ev['estado']) !== 'recibido') {
                 $db->beginTransaction();
-                $stUp = $db->prepare("UPDATE envios SET estado = 'recibido' WHERE id = ?");
-                $stUp->execute([$envioId]);
+                $estadoRecInput = trim((string)($_POST['estado_recepcion'] ?? 'completo'));
+                $obsRecInput = trim((string)($_POST['obs_recepcion'] ?? ''));
+                if ($estadoRecInput === 'con_observaciones' && $obsRecInput !== '') {
+                    $obsFinal = trim((string)($ev['observaciones'] ?? ''));
+                    $obsNueva = "[INCIDENCIA] " . $obsRecInput;
+                    $obsGuardar = $obsFinal !== '' ? ($obsFinal . " | " . $obsNueva) : $obsNueva;
+                    $stUp = $db->prepare("UPDATE envios SET estado = 'recibido', observaciones = ? WHERE id = ?");
+                    $stUp->execute([$obsGuardar, $envioId]);
+                } else {
+                    $stUp = $db->prepare("UPDATE envios SET estado = 'recibido' WHERE id = ?");
+                    $stUp->execute([$envioId]);
+                }
 
                 // Sincronizar estatus en tabla solicitudes (de 'en_envio' -> 'surtida')
                 $folioSol = transformarFolio((string)$ev['folio'], 'SOL');
@@ -213,11 +223,11 @@ require_once __DIR__ . "/layout/header.php";
                   <?php endif; ?>
                   <!-- <a href="envio_pdf.php?id=<?= $eid ?>" target="_blank" class="ev-btn ev-btn-pdf"> -->
                   <!-- <a href="../reportes/reporte_atr.php?id=<?= $eid ?>" target="_blank" class="ev-btn ev-btn-pdf"> -->
-                  <a href="envio_pdf_atr.php?id=<?= (int)$eid ?>"
-                    target="_blank"
-                    class="ev-btn ev-btn-pdf">
-                      PDF comprobante
-                  </a>
+                  <?php if ($esRecibido): ?>
+                    <a href="recepciones.php?buscar=<?= urlencode($ev['folio'] ?? '') ?>" class="ev-btn ev-btn-pdf">
+                      Ver en Recepciones
+                    </a>
+                  <?php endif; ?>
                 </div>
               </td>
             </tr>
@@ -240,6 +250,14 @@ require_once __DIR__ . "/layout/header.php";
       <form method="POST" style="display:flex;justify-content:flex-end;gap:10px;">
         <input type="hidden" name="accion" value="confirmar_envio">
         <input type="hidden" name="envio_id" id="mcEnvioId" value="">
+        <div style="width:100%;margin-bottom:10px;text-align:left;">
+          <label style="display:block;font-size:12.5px;font-weight:600;color:#334155;margin-bottom:4px;">Estado de la entrega:</label>
+          <select name="estado_recepcion" id="mcEstadoRec" onchange="toggleObsRec()" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;">
+            <option value="completo">Recibido completo (sin incidencias)</option>
+            <option value="con_observaciones">Recibido con observaciones / faltantes</option>
+          </select>
+          <textarea name="obs_recepcion" id="mcObsRec" rows="2" placeholder="Describe qué insumo faltó o llegó con detalle..." style="display:none;width:100%;margin-top:8px;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;box-sizing:border-box;"></textarea>
+        </div>
         <button type="button" onclick="cerrarConfirmar()" class="ev-btn ev-btn-pdf">Cancelar</button>
         <button type="submit" class="ev-btn ev-btn-ok">Confirmar que todo está bien</button>
       </form>
@@ -270,6 +288,7 @@ function abrirConfirmar(id, folio, unidad, items) {
 function cerrarConfirmar() {
   document.getElementById('modalConfEnv').classList.remove('open');
 }
+function toggleObsRec(){var s=document.getElementById('mcEstadoRec'),t=document.getElementById('mcObsRec');if(s&&t){t.style.display=(s.value==='con_observaciones')?'block':'none';t.required=(s.value==='con_observaciones');}}
 </script>
 
 <?php require_once __DIR__ . "/layout/footer.php"; ?>

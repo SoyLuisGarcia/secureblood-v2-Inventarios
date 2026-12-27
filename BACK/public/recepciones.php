@@ -79,7 +79,18 @@ try {
         $params[] = '%' . $buscar . '%';
         $params[] = '%' . $buscar . '%';
     }
-    $sql .= " ORDER BY e.id DESC LIMIT 100";
+    $perPageRc = 10;
+    $pageRc = max(1, (int)($_GET['p'] ?? 1));
+    $offsetRc = ($pageRc - 1) * $perPageRc;
+    $totalRc = 0;
+    try {
+        $sqlCount = preg_replace('/SELECT\s+.*?\s+FROM/is', 'SELECT COUNT(*) FROM', $sql, 1);
+        $stCnt = $db->prepare($sqlCount);
+        $stCnt->execute($params);
+        $totalRc = (int)$stCnt->fetchColumn();
+    } catch (Throwable $tc) {}
+    $totalPagesRc = max(1, (int)ceil($totalRc / $perPageRc));
+    $sql .= " ORDER BY e.id DESC LIMIT {$perPageRc} OFFSET {$offsetRc}";
 
     $st = $db->prepare($sql);
     $st->execute($params);
@@ -111,7 +122,7 @@ require_once __DIR__ . "/layout/header.php";
     <div style="background:#fee2e2;color:#991b1b;padding:12px 16px;border-radius:10px;margin-bottom:14px;font-size:13.5px;"><?= e($msgErr) ?></div>
 <?php endif; ?>
 
-<form method="GET" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px">
+<form method="GET" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px">
     <input type="text" name="q" value="<?= e($buscar) ?>" placeholder="Buscar por folio o unidad..." style="background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:9px 12px;min-width:260px;font-size:13.5px">
     <button type="submit" class="rc-btn">Filtrar</button>
     <?php if ($buscar !== ''): ?>
@@ -129,6 +140,7 @@ require_once __DIR__ . "/layout/header.php";
                     <tr>
                         <th>Folio</th>
                         <th>Unidad Destino</th>
+                        <th>Insumos recibidos</th>
                         <th>Fecha</th>
                         <th>Estado</th>
                         <th>Acciones</th>
@@ -156,7 +168,10 @@ require_once __DIR__ . "/layout/header.php";
                                         <button type="submit" class="rc-btn" style="background:#16a34a">Confirmar recepción</button>
                                     </form>
                                 <?php endif; ?>
-                                <a href="kardex.php?q=<?= urlencode($ev['folio'] ?? '') ?>" class="rc-btn" style="background:#f1f5f9;color:#0f172a">Ver en Kardex</a>
+                                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                                    <a href="envio_pdf_atr.php?id=<?= (int)$ev['id'] ?>" target="_blank" class="rc-btn">PDF comprobante</a>
+                                    <a href="kardex.php?q=<?= urlencode($ev['folio'] ?? '') ?>" class="rc-btn" style="background:#f1f5f9;color:#0f172a">Ver en Kardex</a>
+                                </div>
                             </td>
                         </tr>
                     <?php endforeach; ?>
