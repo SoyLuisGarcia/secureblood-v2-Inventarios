@@ -307,7 +307,7 @@ table, .tabla-citas{
 }
 
 th{
-    background:var(--primary-color);
+    /* background:var(--primary-color); */
     color:white;
     padding:12px;
     font-size: 13.5px;
