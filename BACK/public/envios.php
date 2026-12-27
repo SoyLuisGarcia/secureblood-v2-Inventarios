@@ -335,6 +335,73 @@ require_once __DIR__ . "/layout/header.php";
   </div>
 </div>
 
+<!-- Modal Préstamo entre hospitales (FEFO automático) -->
+<div id="modalPrestamo" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:9999;align-items:center;justify-content:center;padding:16px;">
+  <div style="background:#fff;border-radius:14px;max-width:520px;width:100%;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,.25);">
+    <div style="background:#0f172a;color:#fff;padding:14px 18px;display:flex;align-items:center;justify-content:space-between;">
+      <strong>Registrar préstamo entre unidades (FEFO)</strong>
+      <button type="button" onclick="cerrarPrestamo()" style="background:none;border:none;color:#fff;font-size:22px;cursor:pointer;">&times;</button>
+    </div>
+    <form method="POST" style="padding:18px;display:grid;gap:12px;">
+      <input type="hidden" name="accion" value="registrar_prestamo">
+      <?php
+        $unidadesPrest = [];
+        $insumosPrest  = [];
+        try {
+            $unidadesPrest = $db->query("SELECT id, nombre, tipo FROM unidades WHERE activo = 1 ORDER BY id ASC")->fetchAll(PDO::FETCH_ASSOC);
+        } catch (Throwable $tu) {
+            try { $unidadesPrest = $db->query("SELECT id, nombre FROM unidades ORDER BY id ASC")->fetchAll(PDO::FETCH_ASSOC); } catch (Throwable $tu2) {}
+        }
+        try {
+            $insumosPrest = $db->query("SELECT id, clave, nombre FROM insumos ORDER BY nombre ASC")->fetchAll(PDO::FETCH_ASSOC);
+        } catch (Throwable $ti) {}
+      ?>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div>
+          <label style="display:block;font-size:12.5px;font-weight:600;color:#334155;margin-bottom:4px;">Unidad origen</label>
+          <select name="unidad_origen_id" required style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;">
+            <option value="">Selecciona origen...</option>
+            <?php foreach ($unidadesPrest as $up): ?>
+              <option value="<?= (int)$up['id'] ?>"><?= e($up['nombre']) ?></option>
+            <?php endforeach; ?>
+          </select>
+        </div>
+        <div>
+          <label style="display:block;font-size:12.5px;font-weight:600;color:#334155;margin-bottom:4px;">Unidad destino</label>
+          <select name="unidad_destino_id" required style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;">
+            <option value="">Selecciona destino...</option>
+            <?php foreach ($unidadesPrest as $up): ?>
+              <option value="<?= (int)$up['id'] ?>"><?= e($up['nombre']) ?></option>
+            <?php endforeach; ?>
+          </select>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:2fr 1fr;gap:10px;">
+        <div>
+          <label style="display:block;font-size:12.5px;font-weight:600;color:#334155;margin-bottom:4px;">Insumo</label>
+          <select name="insumo_id" required style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;">
+            <option value="">Selecciona insumo...</option>
+            <?php foreach ($insumosPrest as $ip): ?>
+              <option value="<?= (int)$ip['id'] ?>"><?= e(($ip['clave'] ? $ip['clave'] . ' · ' : '') . $ip['nombre']) ?></option>
+            <?php endforeach; ?>
+          </select>
+        </div>
+        <div>
+          <label style="display:block;font-size:12.5px;font-weight:600;color:#334155;margin-bottom:4px;">Cantidad</label>
+          <input type="number" name="cantidad" min="1" required style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;box-sizing:border-box;">
+        </div>
+      </div>
+      <div>
+        <label style="display:block;font-size:12.5px;font-weight:600;color:#334155;margin-bottom:4px;">Observaciones</label>
+        <textarea name="observaciones" rows="2" placeholder="Motivo del préstamo o folio de referencia..." style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;box-sizing:border-box;"></textarea>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:4px;">
+        <button type="button" onclick="cerrarPrestamo()" class="ev-btn ev-btn-pdf">Cancelar</button>
+        <button type="submit" class="ev-btn ev-btn-ok">Registrar préstamo</button>
+      </div>
+    </form>
+  </div>
+</div>
 <script>
 function abrirConfirmar(id, folio, unidad, items) {
   document.getElementById('mcEnvioId').value = id;
@@ -358,7 +425,14 @@ function abrirConfirmar(id, folio, unidad, items) {
 function cerrarConfirmar() {
   document.getElementById('modalConfEnv').classList.remove('open');
 }
-function toggleObsRec(){var s=document.getElementById('mcEstadoRec'),t=document.getElementById('mcObsRec');if(s&&t){t.style.display=(s.value==='con_observaciones')?'block':'none';t.required=(s.value==='con_observaciones');}}
+function abrirPrestamo() {
+  const m = document.getElementById('modalPrestamo');
+  if (m) m.style.display = 'flex';
+}
+function cerrarPrestamo() {
+  const m = document.getElementById('modalPrestamo');
+  if (m) m.style.display = 'none';
+}function toggleObsRec(){var s=document.getElementById('mcEstadoRec'),t=document.getElementById('mcObsRec');if(s&&t){t.style.display=(s.value==='con_observaciones')?'block':'none';t.required=(s.value==='con_observaciones');}}
 </script>
 
 <?php require_once __DIR__ . "/layout/footer.php"; ?>
