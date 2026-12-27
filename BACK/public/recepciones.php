@@ -62,6 +62,9 @@ $raiz   = $buscar !== '' ? extraerRaizFolio($buscar) : '';
 
 $envios = [];
 try {
+        // Asegurar columnas recibido_por y fecha_recepcion antes del SELECT
+    try { $db->exec("ALTER TABLE envios ADD COLUMN recibido_por INT NULL"); } catch (Throwable $te) {}
+    try { $db->exec("ALTER TABLE envios ADD COLUMN fecha_recepcion DATETIME NULL"); } catch (Throwable $te) {}
     $sql = "
         SELECT e.*, u.nombre AS unidad_destino,
                ue.nombre AS enviado_por_nombre,
