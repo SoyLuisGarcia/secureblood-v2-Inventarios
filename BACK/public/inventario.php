@@ -212,7 +212,9 @@ require_once __DIR__ . "/layout/header.php";
     <?php if ($msg): ?><div class="alert-ok"><?= htmlspecialchars($msg) ?></div><?php endif; ?>
     <?php if ($err): ?><div class="alert-err"><?= htmlspecialchars($err) ?></div><?php endif; ?>
 
-    <div class="inv-kpis">
+    <!-- SOLO_ALMACEN_START -->
+<?php if (\): ?>
+<div class="inv-kpis">
         <div class="inv-kpi" style="border-top-color:#0891b2;display:flex;justify-content:space-between;align-items:center;">
             <div>
                 <div class="n"><?= $totContraste ?></div>
@@ -303,7 +305,10 @@ require_once __DIR__ . "/layout/header.php";
         <?php endif; ?>
     </div>
 
-    <div class="inv-card">
+    
+<?php endif; ?>
+<!-- SOLO_ALMACEN_END -->
+<div class="inv-card">
         <h3>Kardex — Últimos Movimientos Registrados</h3>
         <?php if (empty($kardex)): ?>
             <p style="color:#64748b;margin:0;">Aún no hay movimientos en el Kardex.</p>

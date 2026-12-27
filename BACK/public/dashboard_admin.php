@@ -41,6 +41,32 @@ $unidadesActivas  = $esGlobal
     ? contar($db, "SELECT COUNT(*) FROM unidades WHERE tipo = 'hospital' AND activo = 1")
     : contar($db, "SELECT COUNT(*) FROM envios WHERE estado = 'en_transito' AND unidad_destino_id = ?", [$unidadId]);
 
+$existenciasLocales = [];
+$kpisCat = ['contraste' => 0, 'jeringas' => 0, 'conectores_y' => 0, 'conectores_t' => 0, 'gadolinio' => 0];
+if (!$esGlobal && $unidadId > 0) {
+    $stLoc = $db->prepare("
+        SELECT u.nombre AS unidad_nombre, i.clave, i.nombre AS insumo_nombre, i.unidad_medida,
+               l.numero_lote, l.fecha_caducidad, e.cantidad
+        FROM existencias e
+        INNER JOIN unidades u ON u.id = e.unidad_id
+        INNER JOIN insumos i ON i.id = e.insumo_id
+        LEFT JOIN insumo_lotes l ON l.id = e.lote_id
+        WHERE e.unidad_id = ? AND e.cantidad > 0
+        ORDER BY (l.fecha_caducidad IS NULL), l.fecha_caducidad ASC, i.nombre ASC
+    ");
+    $stLoc->execute([$unidadId]);
+    $existenciasLocales = $stLoc->fetchAll(PDO::FETCH_ASSOC);
+
+    foreach ($existenciasLocales as $row) {
+        $nom = mb_strtolower($row['insumo_nombre'] ?? '', 'UTF-8');
+        $cant = (int)$row['cantidad'];
+        if (strpos($nom, 'contraste') !== false) { $kpisCat['contraste'] += $cant; }
+        elseif (strpos($nom, 'jeringa') !== false) { $kpisCat['jeringas'] += $cant; }
+        elseif (strpos($nom, 'conector en y') !== false) { $kpisCat['conectores_y'] += $cant; }
+        elseif (strpos($nom, 'conector en t') !== false) { $kpisCat['conectores_t'] += $cant; }
+        elseif (strpos($nom, 'gadolin') !== false) { $kpisCat['gadolinio'] += $cant; }
+    }
+}
 $unidadesResumen = [];
 try {
     if ($esGlobal) {
@@ -71,7 +97,33 @@ try {
         $unidadesResumen = $st->fetchAll(PDO::FETCH_ASSOC);
     }
 } catch (Exception $e) {
-    $unidadesResumen = [];
+    $existenciasLocales = [];
+$kpisCat = ['contraste' => 0, 'jeringas' => 0, 'conectores_y' => 0, 'conectores_t' => 0, 'gadolinio' => 0];
+if (!$esGlobal && $unidadId > 0) {
+    $stLoc = $db->prepare("
+        SELECT u.nombre AS unidad_nombre, i.clave, i.nombre AS insumo_nombre, i.unidad_medida,
+               l.numero_lote, l.fecha_caducidad, e.cantidad
+        FROM existencias e
+        INNER JOIN unidades u ON u.id = e.unidad_id
+        INNER JOIN insumos i ON i.id = e.insumo_id
+        LEFT JOIN insumo_lotes l ON l.id = e.lote_id
+        WHERE e.unidad_id = ? AND e.cantidad > 0
+        ORDER BY (l.fecha_caducidad IS NULL), l.fecha_caducidad ASC, i.nombre ASC
+    ");
+    $stLoc->execute([$unidadId]);
+    $existenciasLocales = $stLoc->fetchAll(PDO::FETCH_ASSOC);
+
+    foreach ($existenciasLocales as $row) {
+        $nom = mb_strtolower($row['insumo_nombre'] ?? '', 'UTF-8');
+        $cant = (int)$row['cantidad'];
+        if (strpos($nom, 'contraste') !== false) { $kpisCat['contraste'] += $cant; }
+        elseif (strpos($nom, 'jeringa') !== false) { $kpisCat['jeringas'] += $cant; }
+        elseif (strpos($nom, 'conector en y') !== false) { $kpisCat['conectores_y'] += $cant; }
+        elseif (strpos($nom, 'conector en t') !== false) { $kpisCat['conectores_t'] += $cant; }
+        elseif (strpos($nom, 'gadolin') !== false) { $kpisCat['gadolinio'] += $cant; }
+    }
+}
+$unidadesResumen = [];
 }
 
 require_once __DIR__ . "/layout/header.php";
@@ -226,9 +278,9 @@ require_once __DIR__ . "/layout/header.php";
         </div>
     </div>
 
+<?php if ($esGlobal): ?>
     <h2 class="dash-section-title">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18"/><path d="M5 21V7l8-4 8 4v14"/></svg>
-<?php if ($esGlobal): ?>
         Unidades Hospitalarias
     </h2>
 
@@ -236,56 +288,50 @@ require_once __DIR__ . "/layout/header.php";
         <?php if (empty($unidadesResumen)): ?>
             <p style="color:#64748b;margin:0;padding:20px;">No hay unidades registradas.</p>
         <?php else: ?>
-            <table class="tabla-unidades">
-                <thead>
-                    <tr>
-                        <th>Unidad</th>
-                        <th style="text-align:center;">Pendientes</th>
-                        <th style="text-align:center;">Último envío</th>
-                        <th style="text-align:center;">Estado</th>
-                        <th style="text-align:center;">Acción</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php foreach ($unidadesResumen as $u):
-                        $stock = (int)$u['stock_local'];
-                        $pend  = (int)$u['sol_pendientes'];
-                        $ult   = !empty($u['ultimo_envio']) ? date('d/m/Y', strtotime($u['ultimo_envio'])) : 'Sin envíos';
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin-top:22px;margin-bottom:20px;">
+        <div class="kpi-card"><div><div class="kpi-num"><?= $kpisCat['contraste'] ?></div><div class="kpi-lbl">Medios de contraste</div></div></div>
+        <div class="kpi-card"><div><div class="kpi-num"><?= $kpisCat['jeringas'] ?></div><div class="kpi-lbl">Jeringas</div></div></div>
+        <div class="kpi-card"><div><div class="kpi-num"><?= $kpisCat['conectores_y'] + $kpisCat['conectores_t'] ?></div><div class="kpi-lbl">Conectores</div><div class="kpi-sub">Y: <?= $kpisCat['conectores_y'] ?> · T: <?= $kpisCat['conectores_t'] ?></div></div></div>
+        <div class="kpi-card"><div><div class="kpi-num"><?= $kpisCat['gadolinio'] ?></div><div class="kpi-lbl">Gadolinio</div></div></div>
+    </div>
 
-                        if ($pend > 0) {
-                            $badge = '<span class="badge b-warn"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>Pendiente</span>';
-                        } elseif ($stock <= 5) {
-                            $badge = '<span class="badge b-low"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>Stock bajo</span>';
-                        } else {
-                            $badge = '<span class="badge b-ok"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>Abastecida</span>';
-                        }
-                    ?>
-                    <tr>
-                        <td>
-                            <div class="u-cell">
-                                <div class="u-ico">
-                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18"/><path d="M5 21V7l8-4 8 4v14"/></svg>
-                                </div>
-                                <div>
-                                    <strong style="color:#0f172a;"><?= htmlspecialchars($u['nombre']) ?></strong>
-                                    <div style="font-size:12px;color:#64748b;"><?= htmlspecialchars($u['codigo']) ?></div>
-                                </div>
-                            </div>
-                        </td>
-                        <td style="text-align:center;font-weight:700;color:#334155;"><?= $pend ?></td>
-                        <td style="text-align:center;color:#64748b;"><?= $ult ?></td>
-                        <td style="text-align:center;"><?= $badge ?></td>
-                        <td style="text-align:center;">
-                            <a href="inventario.php?unidad_id=<?= (int)$u['id'] ?>" class="btn-ver">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-                                Ver
-                            </a>
-                        </td>
-                    </tr>
-                    <?php endforeach; ?>
-                </tbody>
-            </table>
+    <div style="background:#fff;border-radius:14px;padding:20px;box-shadow:0 2px 10px rgba(15,58,140,.06);margin-bottom:20px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
+            <h3 style="margin:0;color:#0f3a8c;font-size:16px;">Mi Inventario Local — Existencias por Lote y Caducidad (FEFO)</h3>
+            <a href="solicitudes.php" style="display:inline-flex;align-items:center;gap:6px;padding:9px 16px;border-radius:8px;background:#0d9488;color:#fff;text-decoration:none;font-weight:600;font-size:14px;">+ Solicitar insumos</a>
+        </div>
+        <?php if (empty($existenciasLocales)): ?>
+            <p style="color:#64748b;margin:0;">Aún no hay existencias registradas en tu inventario local.</p>
+        <?php else: ?>
+            <div style="overflow-x:auto;">
+                <table style="width:100%;border-collapse:collapse;font-size:14px;">
+                    <thead>
+                        <tr style="background:#1e1b9b;color:#fff;text-align:left;">
+                            <th style="padding:10px 12px;">Unidad</th>
+                            <th style="padding:10px 12px;">Clave</th>
+                            <th style="padding:10px 12px;">Insumo</th>
+                            <th style="padding:10px 12px;">Lote</th>
+                            <th style="padding:10px 12px;">Caducidad</th>
+                            <th style="padding:10px 12px;">Cantidad</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($existenciasLocales as $ex): ?>
+                        <tr style="border-bottom:1px solid #e2e8f0;">
+                            <td style="padding:10px 12px;"><?= e($ex['unidad_nombre']) ?></td>
+                            <td style="padding:10px 12px;font-weight:700;"><?= e($ex['clave']) ?></td>
+                            <td style="padding:10px 12px;"><?= e($ex['insumo_nombre']) ?></td>
+                            <td style="padding:10px 12px;"><?= e($ex['numero_lote'] ?? 'N/A') ?></td>
+                            <td style="padding:10px 12px;"><?= !empty($ex['fecha_caducidad']) ? date('d/m/Y', strtotime($ex['fecha_caducidad'])) : 'Sin cad.' ?></td>
+                            <td style="padding:10px 12px;font-weight:700;"><?= (int)$ex['cantidad'] . ' ' . e($ex['unidad_medida'] ?? '') ?></td>
+                        </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
         <?php endif; ?>
+    </div>
+<?php endif; ?>
     </div>
 </div>
 <?php else: ?>
