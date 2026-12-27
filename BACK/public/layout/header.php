@@ -182,8 +182,35 @@ a{text-decoration:none;color:inherit}
 .adm-main{flex:1;margin-left:var(--sidebar-w);transition:margin-left .3s ease;min-width:0;width:100%}
 .adm-top{height:64px;background:linear-gradient(90deg,#1fc0dc,#17a9c6);display:flex;align-items:center;justify-content:space-between;padding:0 20px;position:sticky;top:0;z-index:900;color:#fff}
 .adm-top .left{display:flex;align-items:center;gap:12px}
-header.adm-top button.btn-toggle { background: rgba(255, 255, 255, 0.2); border: none; color: #ffffff; width: 40px; height: 40px; border-radius: 10px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: 0.2s; }
-header.adm-top button.btn-toggle:hover { background: rgba(255, 255, 255, 0.35); }
+header.adm-top button.btn-toggle {
+    appearance: none;
+    -webkit-appearance: none;
+    background: rgba(255, 255, 255, 0.2);
+    border: none;
+    color: #ffffff;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    margin: 0;
+    border-radius: 10px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: 0.2s;
+}
+header.adm-top button.btn-toggle:hover {
+    background: rgba(255, 255, 255, 0.35);
+}
+header.adm-top button.btn-toggle svg {
+    width: 22px !important;
+    height: 22px !important;
+    stroke: #ffffff !important;
+    fill: none !important;
+    display: block !important;
+    flex-shrink: 0 !important;
+}
 .adm-top .title{font-weight:600;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .adm-top .right{display:flex;align-items:center;gap:15px}
 .adm-top .who{font-size:13.5px;opacity:.95}
