@@ -4,12 +4,24 @@ require_once __DIR__ . "/../config/database.php";
 require_once __DIR__ . "/../config/folios_helper.php";
 $db = $conexion;
 
-$buscar = trim($_GET['q'] ?? '');
-$raiz   = $buscar !== '' ? extraerRaizFolio($buscar) : '';
+$buscar       = trim($_GET['q'] ?? '');
+$raiz         = $buscar !== '' ? extraerRaizFolio($buscar) : '';
+$fecha_inicio = trim($_GET['fecha_inicio'] ?? '');
+$fecha_fin    = trim($_GET['fecha_fin'] ?? '');
+$unidad_id    = trim($_GET['unidad_id'] ?? '');
+$insumo_id    = trim($_GET['insumo_id'] ?? '');
+$tipo         = trim($_GET['tipo'] ?? '');
 
-$movs = [];
-$msgErr = '';
+$hayFiltros = ($buscar !== '' || $fecha_inicio !== '' || $fecha_fin !== '' || $unidad_id !== '' || $insumo_id !== '' || $tipo !== '');
+
+$unidades = [];
+$insumos  = [];
+$movs     = [];
+$msgErr   = '';
 try {
+    $unidades = $db->query("SELECT id, nombre FROM unidades ORDER BY nombre ASC")->fetchAll(PDO::FETCH_ASSOC);
+    $insumos  = $db->query("SELECT id, clave, nombre FROM insumos ORDER BY nombre ASC")->fetchAll(PDO::FETCH_ASSOC);
+
     $sql = "
         SELECT m.*,
                i.clave, i.nombre AS insumo_nombre,
@@ -19,13 +31,36 @@ try {
         LEFT JOIN insumos i ON i.id = m.insumo_id
         LEFT JOIN insumo_lotes l ON l.id = m.lote_id
         LEFT JOIN unidades u ON u.id = m.unidad_id
+        WHERE 1=1
     ";
     $params = [];
+
     if ($raiz !== '') {
-        $sql .= " WHERE i.clave LIKE ? OR i.nombre LIKE ? OR l.numero_lote LIKE ? OR m.observaciones LIKE ? OR m.observaciones LIKE ?";
+        $sql .= " AND (i.clave LIKE ? OR i.nombre LIKE ? OR l.numero_lote LIKE ? OR m.observaciones LIKE ? OR m.observaciones LIKE ?)";
         $like = '%' . $raiz . '%';
-        $params = ['%' . $buscar . '%', '%' . $buscar . '%', '%' . $buscar . '%', '%' . $buscar . '%', $like];
+        array_push($params, '%' . $buscar . '%', '%' . $buscar . '%', '%' . $buscar . '%', '%' . $buscar . '%', $like);
     }
+    if ($fecha_inicio !== '') {
+        $sql .= " AND DATE(m.fecha) >= ?";
+        $params[] = $fecha_inicio;
+    }
+    if ($fecha_fin !== '') {
+        $sql .= " AND DATE(m.fecha) <= ?";
+        $params[] = $fecha_fin;
+    }
+    if ($unidad_id !== '') {
+        $sql .= " AND m.unidad_id = ?";
+        $params[] = (int)$unidad_id;
+    }
+    if ($insumo_id !== '') {
+        $sql .= " AND m.insumo_id = ?";
+        $params[] = (int)$insumo_id;
+    }
+    if ($tipo !== '') {
+        $sql .= " AND m.tipo = ?";
+        $params[] = $tipo;
+    }
+
     $sql .= " ORDER BY m.id DESC LIMIT 200";
     $st = $db->prepare($sql);
     $st->execute($params);
@@ -63,8 +98,33 @@ require_once __DIR__ . "/layout/header.php";
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
         <input type="text" name="q" value="<?= e($buscar) ?>" placeholder="Buscar por folio (ej. 012-2026), clave o lote...">
     </div>
+    <div class="kx-in" style="min-width:150px;max-width:170px;flex:0 1 auto">
+        <input type="date" name="fecha_inicio" value="<?= e($fecha_inicio) ?>" title="Fecha inicio">
+    </div>
+    <div class="kx-in" style="min-width:150px;max-width:170px;flex:0 1 auto">
+        <input type="date" name="fecha_fin" value="<?= e($fecha_fin) ?>" title="Fecha fin">
+    </div>
+    <select name="unidad_id" class="kx-in" style="min-width:160px;max-width:210px;flex:0 1 auto;font-size:13.5px;color:#1e293b">
+        <option value="">Todas las unidades</option>
+        <?php foreach ($unidades as $u): ?>
+            <option value="<?= (int)$u['id'] ?>" <?= ($unidad_id !== '' && (int)$unidad_id === (int)$u['id']) ? 'selected' : '' ?>><?= e($u['nombre']) ?></option>
+        <?php endforeach; ?>
+    </select>
+    <select name="insumo_id" class="kx-in" style="min-width:180px;max-width:240px;flex:0 1 auto;font-size:13.5px;color:#1e293b">
+        <option value="">Todos los insumos</option>
+        <?php foreach ($insumos as $in): ?>
+            <option value="<?= (int)$in['id'] ?>" <?= ($insumo_id !== '' && (int)$insumo_id === (int)$in['id']) ? 'selected' : '' ?>><?= e(($in['clave'] ? $in['clave'] . ' · ' : '') . $in['nombre']) ?></option>
+        <?php endforeach; ?>
+    </select>
+    <select name="tipo" class="kx-in" style="min-width:140px;max-width:165px;flex:0 1 auto;font-size:13.5px;color:#1e293b">
+        <option value="">Todos los tipos</option>
+        <option value="entrada" <?= $tipo === 'entrada' ? 'selected' : '' ?>>Entrada</option>
+        <option value="salida" <?= $tipo === 'salida' ? 'selected' : '' ?>>Salida / Envío</option>
+        <option value="envio" <?= $tipo === 'envio' ? 'selected' : '' ?>>Envío</option>
+        <option value="ajuste" <?= $tipo === 'ajuste' ? 'selected' : '' ?>>Ajuste</option>
+    </select>
     <button type="submit" class="kx-btn">Filtrar</button>
-    <?php if ($buscar !== ''): ?>
+    <?php if ($hayFiltros): ?>
         <a href="kardex.php" class="kx-btn" style="background:#f1f5f9;color:#334155;text-decoration:none">Limpiar</a>
     <?php endif; ?>
 </form>
