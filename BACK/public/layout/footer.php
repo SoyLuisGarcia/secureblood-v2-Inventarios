@@ -77,5 +77,15 @@
     });
 })();
 </script>
+<script>
+// Auto-actualización global cada 15s (solo si el usuario no está escribiendo ni tiene un input/modal en foco)
+setInterval(() => {
+    const tag = (document.activeElement?.tagName || '').toLowerCase();
+    const modalAbierto = document.querySelector('.modal.show, .modal[style*="block"], .modal[style*="flex"]');
+    if (tag !== 'input' && tag !== 'textarea' && tag !== 'select' && !modalAbierto) {
+        window.location.reload();
+    }
+}, 15000);
+</script>
 </body>
 </html>
