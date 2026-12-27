@@ -3,11 +3,41 @@ require_once __DIR__ . "/../middleware/auth.php";
 require_once __DIR__ . "/../config/database.php";
 require_once __DIR__ . "/../config/folios_helper.php";
 require_once __DIR__ . "/../config/notificaciones_helper.php";
+require_once __DIR__ . "/../controllers/enviosController.php";
 $db = $conexion;
 
 $msgOk = '';
 $msgErr = '';
 
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['accion'] ?? '') === 'registrar_prestamo') {
+    $origenId  = (int)($_POST['unidad_origen_id'] ?? 0);
+    $destinoId = (int)($_POST['unidad_destino_id'] ?? 0);
+    $insumoId  = (int)($_POST['insumo_id'] ?? 0);
+    $cantidad  = (int)($_POST['cantidad'] ?? 0);
+    $obs       = trim((string)($_POST['observaciones'] ?? ''));
+    $uidPrest  = (int)($_SESSION['usuario_id'] ?? $_SESSION['usuario']['id'] ?? $_SESSION['user']['id'] ?? 0);
+
+    try {
+        if ($origenId <= 0 || $destinoId <= 0 || $origenId === $destinoId || $insumoId <= 0 || $cantidad <= 0) {
+            throw new InvalidArgumentException("Completa origen, destino distinto, insumo y cantidad válida para el préstamo.");
+        }
+        $resP = crearEnvioPDO($db, [
+            'unidad_origen_id'  => $origenId,
+            'unidad_destino_id' => $destinoId,
+            'tipo_movimiento'   => 'prestamo',
+            'usuario_id'        => $uidPrest ?: null,
+            'observaciones'     => $obs !== '' ? "[PRÉSTAMO] {$obs}" : "[PRÉSTAMO] Préstamo entre hospitales",
+            'items'             => [[
+                'insumo_id' => $insumoId,
+                'lote_id'   => null, // FEFO automático
+                'cantidad'  => $cantidad,
+            ]],
+        ]);
+        $msgOk = "Préstamo registrado con folio {$resP['folio']} (FEFO, estado: En tránsito).";
+    } catch (Throwable $ep) {
+        $msgErr = "No se pudo registrar el préstamo: " . $ep->getMessage();
+    }
+}
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['accion'] ?? '') === 'confirmar_envio') {
     $envioId = (int)($_POST['envio_id'] ?? 0);
     if ($envioId > 0) {

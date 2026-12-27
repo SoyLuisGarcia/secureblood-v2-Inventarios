@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../config/folios_helper.php';
+require_once __DIR__ . '/../controllers/enviosController.php';
 require_once __DIR__ . "/../middleware/auth.php";
 require_once __DIR__ . "/../config/database.php";
 $db = $conexion;
@@ -86,33 +87,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $puedeOperarAlmacen) {
                 throw new Exception("Completa todos los campos obligatorios del envío.");
             }
 
-            $db->beginTransaction();
+            $resEnvio = crearEnvioPDO($db, [
+                'unidad_origen_id'  => $idCentral,
+                'unidad_destino_id' => $destinoId,
+                'tipo_movimiento'   => 'envio',
+                'usuario_id'        => $userId,
+                'observaciones'     => $obs,
+                'items'             => [[
+                    'insumo_id' => $insumoId,
+                    'lote_id'   => $loteId > 0 ? $loteId : null,
+                    'cantidad'  => $cantidad,
+                ]],
+            ]);
+            $folio = $resEnvio['folio'];
 
-            // Validar stock disponible en Almacén Central
-            $stEx = $db->prepare("SELECT id, cantidad FROM existencias WHERE unidad_id = ? AND insumo_id = ? AND lote_id = ? LIMIT 1 FOR UPDATE");
-            $stEx->execute([$idCentral, $insumoId, $loteId]);
-            $ex = $stEx->fetch(PDO::FETCH_ASSOC);
-            if (!$ex || (int)$ex['cantidad'] < $cantidad) {
-                throw new Exception("Stock insuficiente en Almacén Central para el insumo/lote seleccionado.");
-            }
-
-            // Descontar de Almacén Central
-            $db->prepare("UPDATE existencias SET cantidad = cantidad - ? WHERE id = ?")->execute([$cantidad, $ex['id']]);
-
-            // Crear envío con folio
-            $folio = 'ENV-' . date('Ymd-His');
-            $db->prepare("INSERT INTO envios (folio, unidad_origen_id, unidad_destino_id, estado, usuario_id, observaciones) VALUES (?,?,?,'en_transito',?,?)")
-               ->execute([$folio, $idCentral, $destinoId, $userId, $obs ?: null]);
-            $envioId = (int)$db->lastInsertId();
-
-            $db->prepare("INSERT INTO envio_detalles (envio_id, insumo_id, lote_id, cantidad_enviada) VALUES (?,?,?,?)")
-               ->execute([$envioId, $insumoId, $loteId, $cantidad]);
-
-            // Registrar en Kardex
-            $db->prepare("INSERT INTO movimientos_inventario (unidad_id, insumo_id, lote_id, tipo, cantidad, referencia_tipo, referencia_id, observaciones, usuario_id) VALUES (?,?,?,?,?,?,?,?,?)")
-               ->execute([$idCentral, $insumoId, $loteId, 'envio', $cantidad, 'envio', $envioId, "Folio {$folio}: " . ($obs ?: 'Envío a unidad'), $userId]);
-
-            $db->commit();
             if (function_exists('notificarEnvioConfirmado')) { try { notificarEnvioConfirmado($db, $folio, $destinoId ?? null); } catch (Exception $ne) {} }
             header("Location: inventario.php?ok=" . urlencode("Envío registrado con folio {$folio} (estado: En tránsito)."));
             exit;
