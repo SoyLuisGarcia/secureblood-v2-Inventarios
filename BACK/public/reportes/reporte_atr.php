@@ -225,7 +225,7 @@ function fitText(
 
 function addTemplatePage(
     Fpdi $pdf,
-    int $templateId,
+    string|int $templateId,
     float $w,
     float $h
 ): void {
