@@ -129,7 +129,7 @@ require_once __DIR__ . "/layout/header.php";
     <div style="background:#fee2e2;color:#991b1b;padding:12px 16px;border-radius:10px;margin-bottom:14px;font-size:13.5px;"><?= e($msgErr) ?></div>
 <?php endif; ?>
 
-<form method="GET" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px">
+<form method="GET" style="display:flex;gap:10px;align-items:center;flex-wrap:nowrap;margin-bottom:16px;" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px">
     <input type="text" name="q" value="<?= e($buscar) ?>" placeholder="Buscar por folio o unidad..." style="background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:9px 12px;min-width:260px;font-size:13.5px">
     <button type="submit" class="rc-btn">Filtrar</button>
     <?php if ($buscar !== ''): ?>
