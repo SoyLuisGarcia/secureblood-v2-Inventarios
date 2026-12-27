@@ -114,7 +114,7 @@ $rolFormateado = $etiquetasRol[$userRol] ?? ucfirst($userRol);
 $todosMenu = [
     'dashboard'   => ['grid',      'Dashboard',            'dashboard_admin.php',   'Principal', ['admin','administrador','almacen','responsable_unidad','personal_unidad','consulta','gestor']],
     'catalogo'    => ['box',       'Catálogo de Insumos',  'catalogo_insumos.php',  'Almacén',   ['admin','administrador','almacen','consulta']],
-    'inventario'  => ['package',   'Almacén / Entradas',   'inventario.php',        'Almacén',   ['admin','administrador','almacen','responsable_unidad','personal_unidad','consulta','gestor']],
+    'inventario'  => ['package',   ($userRol === 'almacen' ? 'Kardex' : 'Almacén / Entradas'), 'inventario.php', 'Almacén', ['admin','administrador','almacen','responsable_unidad','personal_unidad','consulta','gestor']],
     'kardex'      => ['list',      'Kardex',               'kardex.php',            'Almacén',   ['admin','administrador','almacen','consulta']],
     'solicitudes' => ['file-text', 'Solicitudes',          'solicitudes.php',       'Operación', ['admin','administrador','almacen','responsable_unidad','personal_unidad','consulta','gestor']],
     'envios'      => ['qr',        'Envíos (QR)',          'envios.php',            'Operación', ['admin','administrador','almacen','responsable_unidad','consulta']],
