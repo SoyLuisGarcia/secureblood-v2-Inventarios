@@ -25,8 +25,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['accion'] ?? '') === 'confi
                 if (function_exists('crearNotificacion')) {
                     try {
                         $folioRec = transformarFolio((string)$ev['folio'], 'REC');
-                        crearNotificacion($db, (int)($_SESSION['usuario_id'] ?? $_SESSION['usuario']['id'] ?? 1), "Envío {$ev['folio']} confirmado como recibido ({$folioRec}).");
-                    } catch (Exception $ne) {}
+                        crearNotificacion($db, (int)($_SESSION['usuario_id'] ?? $_SESSION['usuario']['id'] ?? 1), 'recepcion', 'media', 'Recepción confirmada', "Envío {$ev['folio']} confirmado como recibido ({$folioRec}).", 'envios.php');
+                    } catch (Throwable $ne) {}
                 }
                 $msgOk = "Recepción confirmada para el envío {$ev['folio']}.";
             }
