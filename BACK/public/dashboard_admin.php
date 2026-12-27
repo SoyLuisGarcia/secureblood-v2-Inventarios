@@ -308,7 +308,7 @@ require_once __DIR__ . "/layout/header.php";
             <div style="overflow-x:auto;">
                 <table style="width:100%;border-collapse:collapse;font-size:14px;">
                     <thead>
-                        <tr style="background:#1e1b9b;color:#fff;text-align:left;">
+                        <tr style="background:#f3f2fa;color:##333131;text-align:left;">
                             <th style="padding:10px 12px;">Unidad</th>
                             <th style="padding:10px 12px;">Clave</th>
                             <th style="padding:10px 12px;">Insumo</th>
