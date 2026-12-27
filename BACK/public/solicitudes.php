@@ -107,19 +107,48 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             $stDetSol->execute([$solId]);
                             $detsSol = $stDetSol->fetchAll(PDO::FETCH_ASSOC);
 
-                            $insMov = $db->prepare("
-                                INSERT INTO movimientos_inventario (unidad_id, insumo_id, tipo, cantidad, referencia_tipo, referencia_id, observaciones, usuario_id)
-                                VALUES (?, ?, 'envio', ?, 'solicitud', ?, ?, ?)
-                            ");
                             $unidadDest = $solRow['unidad_solicitante_id'] ?: null;
                             $obsMov = "Folio {$folio}: Envío desde solicitud";
                             $uidMov = $usuarioId ?: null;
+
+                            // Obtener unidad origen (Almacén Central = 1 por defecto)
+                            $idCentralSol = 1;
+                            try {
+                                $stCen = $db->query("SELECT id FROM unidades WHERE LOWER(nombre) LIKE '%central%' OR LOWER(nombre) LIKE '%almacen%' LIMIT 1");
+                                $cenRow = $stCen ? $stCen->fetchColumn() : false;
+                                if ($cenRow) $idCentralSol = (int)$cenRow;
+                            } catch (Throwable $ec) {}
+
+                            // 1) Crear registro en tabla envios para que aparezca en envios.php y recepciones.php
+                            $folioEnv = transformarFolio((string)$folio, 'ENV');
+                            $insEnv = $db->prepare("INSERT INTO envios (folio, unidad_origen_id, unidad_destino_id, estado, usuario_id, observaciones) VALUES (?,?,?,'en_transito',?,?)");
+                            $insEnv->execute([$folioEnv, $idCentralSol, $unidadDest, $uidMov, $obsMov]);
+                            $nuevoEnvioId = (int)$db->lastInsertId();
+
+                            $insEnvDet = $db->prepare("INSERT INTO envio_detalles (envio_id, insumo_id, lote_id, cantidad_enviada) VALUES (?,?,?,?)");
+                            $insMov = $db->prepare("
+                                INSERT INTO movimientos_inventario (unidad_id, insumo_id, tipo, cantidad, referencia_tipo, referencia_id, observaciones, usuario_id)
+                                VALUES (?, ?, 'envio', ?, 'envio', ?, ?, ?)
+                            ");
+
                             foreach ($detsSol as $ds) {
+                                $insIdTmp = (int)$ds['insumo_id'];
+                                $cantTmp  = (int)$ds['cantidad_solicitada'];
+                                // Buscar un lote activo si existe
+                                $loteIdTmp = null;
+                                try {
+                                    $stLote = $db->prepare("SELECT id FROM lotes WHERE insumo_id = ? ORDER BY id DESC LIMIT 1");
+                                    $stLote->execute([$insIdTmp]);
+                                    $lVal = $stLote->fetchColumn();
+                                    if ($lVal) $loteIdTmp = (int)$lVal;
+                                } catch (Throwable $el) {}
+
+                                $insEnvDet->execute([$nuevoEnvioId, $insIdTmp, $loteIdTmp, $cantTmp]);
                                 $insMov->execute([
                                     $unidadDest,
-                                    (int)$ds['insumo_id'],
-                                    (int)$ds['cantidad_solicitada'],
-                                    $solId,
+                                    $insIdTmp,
+                                    $cantTmp,
+                                    $nuevoEnvioId,
                                     $obsMov,
                                     $uidMov
                                 ]);
