@@ -152,6 +152,25 @@ require_once __DIR__ . "/layout/header.php";
                         <tr>
                             <td style="font-weight:700"><?= e($ev['folio'] ?? ('ENV-' . $ev['id'])) ?></td>
                             <td><?= e($ev['unidad_destino'] ?? 'N/A') ?></td>
+                            <td style="font-size:12.5px;color:#334155;">
+                                <?php
+                                    try {
+                                        $stDR = $db->prepare("SELECT d.cantidad_enviada AS cantidad, i.nombre AS insumo_nombre FROM envio_detalles d LEFT JOIN insumos i ON i.id = d.insumo_id WHERE d.envio_id = ?");
+                                        $stDR->execute([(int)$ev['id']]);
+                                        $drRows = $stDR->fetchAll(PDO::FETCH_ASSOC);
+                                        if ($drRows) {
+                                            foreach ($drRows as $dr) {
+                                                echo "• " . e($dr['insumo_nombre'] ?? 'Insumo') . ": <strong>" . (int)($dr['cantidad'] ?? 0) . "</strong><br>";
+                                            }
+                                        } else {
+                                            echo e($ev['observaciones'] ?? '—');
+                                        }
+                                        if (!empty($ev['observaciones']) && strpos($ev['observaciones'], '[INCIDENCIA]') !== false) {
+                                            echo '<div style="margin-top:4px;font-size:11.5px;color:#b45309;background:#fef3c7;padding:3px 6px;border-radius:6px;display:inline-block;">' . e($ev['observaciones']) . '</div>';
+                                        }
+                                    } catch (Throwable $de) { echo '—'; }
+                                ?>
+                            </td>
                             <td><?= e($ev['fecha_envio'] ?? $ev['created_at'] ?? '-') ?></td>
                             <td>
                                 <?php if ($estado === 'recibido' || $estado === 'entregado'): ?>
