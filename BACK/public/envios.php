@@ -41,6 +41,19 @@ try {
             if ($duid > 0 && !in_array($duid, $destUids, true)) $destUids[] = $duid;
         }
     }
+    $stAdmins = $db->query("SELECT id FROM usuarios WHERE LOWER(TRIM(rol)) IN ('admin', 'administrador', 'almacen')");
+    if ($stAdmins) {
+        foreach ($stAdmins->fetchAll(PDO::FETCH_COLUMN) as $auid) {
+            $auid = (int)$auid;
+            if ($auid > 0 && !in_array($auid, $destUids, true)) $destUids[] = $auid;
+        }
+    }
+    if (false) {
+        foreach ([] as $duid) {
+            $duid = (int)$duid;
+            if ($duid > 0 && !in_array($duid, $destUids, true)) $destUids[] = $duid;
+        }
+    }
 } catch (Throwable $ue) {}
 foreach ($destUids as $duid) {
     crearNotificacion($db, $duid, 'recepcion', 'media', 'Recepción confirmada', "Envío {$ev['folio']} confirmado como recibido ({$folioRec}).", 'envios.php');
@@ -154,6 +167,7 @@ require_once __DIR__ . "/layout/header.php";
           <tr>
             <th>Folio</th>
             <th>Unidad destino</th>
+            <th>Insumos / Descripción</th>
             <th>Fecha</th>
             <th>Estado</th>
             <th>Acciones</th>
@@ -175,7 +189,7 @@ require_once __DIR__ . "/layout/header.php";
                   if (!empty($listaDet)) {
                     foreach ($listaDet as $dItem) {
                       $nomItem = e($dItem['insumo_nombre'] ?? 'Insumo');
-                      $cantItem = (int)($dItem['cantidad_enviada'] ?? 0);
+                      $cantItem = (int)($dItem['cantidad'] ?? 0);
                       echo "• {$nomItem}: <strong>{$cantItem}</strong><br>";
                     }
                   } else {
