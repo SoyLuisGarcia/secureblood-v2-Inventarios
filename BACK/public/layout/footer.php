@@ -50,13 +50,13 @@
 (function(){
     var app = document.getElementById('app');
     var btn = document.getElementById('toggleSidebar');
-    try { if (localStorage.getItem('sidebarCollapsed') === '1') app.classList.add('collapsed'); } catch(e){}
-    if (btn) {
-        btn.addEventListener('click', function(){
-            app.classList.toggle('collapsed');
-            try { localStorage.setItem('sidebarCollapsed', app.classList.contains('collapsed') ? '1' : '0'); } catch(e){}
-        });
-    }
+    // try { if (localStorage.getItem('sidebarCollapsed') === '1') app.classList.add('collapsed'); } catch(e){}
+    // if (btn) {
+    //     btn.addEventListener('click', function(){
+    //         app.classList.toggle('collapsed');
+    //         try { localStorage.setItem('sidebarCollapsed', app.classList.contains('collapsed') ? '1' : '0'); } catch(e){}
+    //     });
+    // }
 
     // Buscador de tablas: <input id="buscar"> filtra las filas de la tabla .tbl
     var s = document.getElementById('buscar');
