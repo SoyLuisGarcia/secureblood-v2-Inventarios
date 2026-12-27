@@ -276,7 +276,7 @@ header.adm-top button.btn-toggle:hover { background: rgba(255, 255, 255, 0.35); 
 <div class="adm-main">
     <header class="adm-top">
         <div class="left">
-            <button class="btn-toggle" id="toggleSidebar" title="Mostrar / ocultar menú"><?= icono('menu', 24) ?></button>
+            <button class="btn-toggle" id="toggleSidebar" title="Mostrar / ocultar menú"><?= icono('menu', 20) ?></button>
             <span class="title">Panel de administración</span>
         </div>
         <div class="right">
