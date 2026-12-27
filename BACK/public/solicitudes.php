@@ -101,6 +101,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     }
 
                     if ($accion === 'enviar') {
+                        // Registrar salida en Kardex (movimientos_inventario) por cada insumo de la solicitud
+                        try {
+                            $stDetSol = $db->prepare("SELECT insumo_id, cantidad_solicitada FROM solicitud_detalles WHERE solicitud_id = ?");
+                            $stDetSol->execute([$solId]);
+                            $detsSol = $stDetSol->fetchAll(PDO::FETCH_ASSOC);
+
+                            $insMov = $db->prepare("
+                                INSERT INTO movimientos_inventario (unidad_id, insumo_id, tipo, cantidad, referencia_tipo, referencia_id, observaciones, usuario_id)
+                                VALUES (?, ?, 'envio', ?, 'solicitud', ?, ?, ?)
+                            ");
+                            $unidadDest = $solRow['unidad_solicitante_id'] ?: null;
+                            $obsMov = "Folio {$folio}: Envío desde solicitud";
+                            $uidMov = $usuarioId ?: null;
+                            foreach ($detsSol as $ds) {
+                                $insMov->execute([
+                                    $unidadDest,
+                                    (int)$ds['insumo_id'],
+                                    (int)$ds['cantidad_solicitada'],
+                                    $solId,
+                                    $obsMov,
+                                    $uidMov
+                                ]);
+                            }
+                        } catch (Exception $eKdx) {
+                            // No bloquear la redirección si difiere el esquema
+                        }
+
                         $raiz = extraerRaizFolio((string)$folio);
                         header("Location: envios.php?folio=" . urlencode($raiz));
                         exit;
