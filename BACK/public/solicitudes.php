@@ -175,7 +175,8 @@ try {
 // $pageSub   = $esAlmacenOAdmin
 //     ? "Revisión, aprobación y envío de peticiones de las unidades"
 //     : "Solicita múltiples insumos con un solo folio SOL-XXX-AAAA";
-$active    = "Solicitud de Insumos";
+
+$active = "Solicitud de Insumos";
 require_once __DIR__ . "/layout/header.php";
 ?>
 
