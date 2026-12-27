@@ -25,7 +25,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['accion'] ?? '') === 'confi
                 if (function_exists('crearNotificacion')) {
                     try {
                         $folioRec = transformarFolio((string)$ev['folio'], 'REC');
-                        crearNotificacion($db, (int)($_SESSION['usuario_id'] ?? $_SESSION['usuario']['id'] ?? 1), 'recepcion', 'media', 'Recepción confirmada', "Envío {$ev['folio']} confirmado como recibido ({$folioRec}).", 'envios.php');
+                        $uidActual = (int)($_SESSION['usuario_id'] ?? $_SESSION['usuario']['id'] ?? 1);
+$destUids = [$uidActual];
+try {
+    if (!empty($ev['unidad_destino_id'])) {
+        $stDest = $db->prepare("SELECT id FROM usuarios WHERE unidad_id = ?");
+        $stDest->execute([(int)$ev['unidad_destino_id']]);
+        foreach ($stDest->fetchAll(PDO::FETCH_COLUMN) as $duid) {
+            $duid = (int)$duid;
+            if ($duid > 0 && !in_array($duid, $destUids, true)) $destUids[] = $duid;
+        }
+    }
+} catch (Throwable $ue) {}
+foreach ($destUids as $duid) {
+    crearNotificacion($db, $duid, 'recepcion', 'media', 'Recepción confirmada', "Envío {$ev['folio']} confirmado como recibido ({$folioRec}).", 'envios.php');
+}
                     } catch (Throwable $ne) {}
                 }
                 $msgOk = "Recepción confirmada para el envío {$ev['folio']}.";
@@ -44,9 +58,15 @@ try {
         SELECT e.*, u.nombre AS unidad_destino
         FROM envios e
         LEFT JOIN unidades u ON u.id = e.unidad_destino_id
-        ORDER BY e.id DESC LIMIT 100
+        ORDER BY e.id DESC LIMIT $perPageEv OFFSET $offsetEv
     ")->fetchAll(PDO::FETCH_ASSOC);
 
+$perPageEv = 10;
+$pageEv = max(1, (int)($_GET['p'] ?? 1));
+$offsetEv = ($pageEv - 1) * $perPageEv;
+$totalEv = 0;
+try { $totalEv = (int)$db->query("SELECT COUNT(*) FROM envios")->fetchColumn(); } catch (Throwable $te) {}
+$totalPagesEv = max(1, (int)ceil($totalEv / $perPageEv));
     foreach ($envios as $ev) {
         $eid = (int)$ev['id'];
         $items = [];
