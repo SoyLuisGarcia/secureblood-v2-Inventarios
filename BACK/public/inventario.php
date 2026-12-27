@@ -15,6 +15,10 @@ if (!in_array($rolUser, ['admin', 'administrador', 'almacen', 'responsable_unida
 
 $puedeOperarAlmacen = in_array($rolUser, ['admin', 'administrador', 'almacen'], true);
 $filtroUnidad       = isset($_GET['unidad_id']) ? (int)$_GET['unidad_id'] : 0;
+$rolInv = strtolower(trim((string)($_SESSION['user']['rol'] ?? $_SESSION['usuario']['rol'] ?? '')));
+if ($unidadId > 0 && $unidadId !== $idCentral && !in_array($rolInv, ['admin', 'administrador', 'almacen'], true)) {
+    $filtroUnidad = $unidadId;
+}
 if (!$puedeOperarAlmacen && $rolUser !== 'consulta' && $unidadId > 0) {
     $filtroUnidad = $unidadId;
 }

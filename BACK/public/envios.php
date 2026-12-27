@@ -39,6 +39,42 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['accion'] ?? '') === 'confi
                 $folioSol = transformarFolio((string)$ev['folio'], 'SOL');
                 $stUpSol = $db->prepare("UPDATE solicitudes SET estado = 'surtida' WHERE folio = ?");
                 $stUpSol->execute([$folioSol]);
+
+                // Sumar insumos recibidos a existencias de la unidad destino
+                $unidadDestId = (int)($ev['unidad_destino_id'] ?? 0);
+                if ($unidadDestId > 0) {
+                    $stDetSum = $db->prepare("SELECT insumo_id, lote_id, cantidad_enviada FROM envio_detalles WHERE envio_id = ?");
+                    $stDetSum->execute([$envioId]);
+                    $detallesSum = $stDetSum->fetchAll(PDO::FETCH_ASSOC);
+                    foreach ($detallesSum as $ds) {
+                        $insIdSum  = (int)($ds['insumo_id'] ?? 0);
+                        $cantSum   = (int)($ds['cantidad_enviada'] ?? 0);
+                        $loteIdSum = (int)($ds['lote_id'] ?? 0);
+                        if ($insIdSum <= 0 || $cantSum <= 0) continue;
+
+                        if ($loteIdSum <= 0) {
+                            $stL = $db->prepare("SELECT id FROM insumo_lotes WHERE insumo_id = ? ORDER BY fecha_caducidad ASC LIMIT 1");
+                            $stL->execute([$insIdSum]);
+                            $loteIdSum = (int)$stL->fetchColumn();
+                        }
+
+                        if ($loteIdSum > 0) {
+                            $stExU = $db->prepare("SELECT id FROM existencias WHERE unidad_id = ? AND insumo_id = ? AND lote_id = ? LIMIT 1");
+                            $stExU->execute([$unidadDestId, $insIdSum, $loteIdSum]);
+                            $exIdU = (int)$stExU->fetchColumn();
+                            if ($exIdU > 0) {
+                                $db->prepare("UPDATE existencias SET cantidad = cantidad + ? WHERE id = ?")->execute([$cantSum, $exIdU]);
+                            } else {
+                                $db->prepare("INSERT INTO existencias (unidad_id, insumo_id, lote_id, cantidad) VALUES (?, ?, ?, ?)")
+                                   ->execute([$unidadDestId, $insIdSum, $loteIdSum, $cantSum]);
+                            }
+                            try {
+                                $db->prepare("INSERT INTO movimientos_inventario (unidad_id, insumo_id, lote_id, tipo, cantidad, referencia_tipo, referencia_id, observaciones, usuario_id) VALUES (?, ?, ?, 'recepcion', ?, 'envio', ?, ?, ?)")
+                                   ->execute([$unidadDestId, $insIdSum, $loteIdSum, $cantSum, $envioId, 'Recepcion confirmada de envio', $uidConfirma]);
+                            } catch (Throwable $tm) {}
+                        }
+                    }
+                }
                 $db->commit();
 
                 if (function_exists('crearNotificacion')) {
