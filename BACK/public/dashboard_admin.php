@@ -308,13 +308,13 @@ require_once __DIR__ . "/layout/header.php";
             <div style="overflow-x:auto;">
                 <table style="width:100%;border-collapse:collapse;font-size:14px;">
                     <thead>
-                        <tr style="background:#1e1b9b;color:#fff;text-align:left;">
-                            <th style="padding:10px 12px;">Unidad</th>
-                            <th style="padding:10px 12px;">Clave</th>
-                            <th style="padding:10px 12px;">Insumo</th>
-                            <th style="padding:10px 12px;">Lote</th>
-                            <th style="padding:10px 12px;">Caducidad</th>
-                            <th style="padding:10px 12px;">Cantidad</th>
+                        <tr style="background: #fff; text-align:left;">
+                            <th style="padding:10px 12px;color: #000000 ">Unidad</th>
+                            <th style="padding:10px 12px;color: #000000 ">Clave</th>
+                            <th style="padding:10px 12px;color: #000000 ">Insumo</th>
+                            <th style="padding:10px 12px;color: #000000 ">Lote</th>
+                            <th style="padding:10px 12px;color: #000000 ">Caducidad</th>
+                            <th style="padding:10px 12px;color: #000000 ">Cantidad</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -370,12 +370,12 @@ require_once __DIR__ . "/layout/header.php";
                 <table style="width:100%;border-collapse:collapse;font-size:14px;">
                     <thead>
                         <tr style="background: #fff; text-align:left;">
-                            <th style="padding:10px 12px; color: #000000 ">Unidad</th>
-                            <th style="padding:10px 12px;">Clave</th>
-                            <th style="padding:10px 12px;">Insumo</th>
-                            <th style="padding:10px 12px;">Lote</th>
-                            <th style="padding:10px 12px;">Caducidad</th>
-                            <th style="padding:10px 12px;">Cantidad</th>
+                            <th style="padding:10px 12px;color: #000000 ">Unidad</th>
+                            <th style="padding:10px 12px;color: #000000 ">Clave</th>
+                            <th style="padding:10px 12px;color: #000000 ">Insumo</th>
+                            <th style="padding:10px 12px;color: #000000 ">Lote</th>
+                            <th style="padding:10px 12px;color: #000000 ">Caducidad</th>
+                            <th style="padding:10px 12px;color: #000000 ">Cantidad</th>
                         </tr>
                     </thead>
                     <tbody>
