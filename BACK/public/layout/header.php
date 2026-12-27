@@ -337,8 +337,8 @@ header.adm-top button.btn-toggle:hover { background: rgba(255, 255, 255, 0.35); 
     <main class="adm-content">
         <div class="adm-head">
             <div>
-                <h1><?= e($pageTitle) ?></h1>
-                <?php if ($pageSub): ?><p><?= e($pageSub) ?></p><?php endif; ?>
+                <!-- <h1>< ?= e($pageTitle) ?> </h1> -->
+                <!-- < ?php if ($pageSub): ?><p>< ?= e($pageSub) ?></p>< ?php endif; ?> -->
             </div>
             <div class="crumbs"><b>ATR: Diagnostic Center</b> / <?= e($active) ?></div>
         </div>
