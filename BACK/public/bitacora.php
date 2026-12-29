@@ -24,6 +24,8 @@ if ($filtro === 'criticos') {
     $conds[] = "accion IN ('LOGIN_FALLIDO', 'BLOQUEO', 'RECUPERACION_PASS', 'IP_SOSPECHOSA')";
 } elseif ($filtro === 'exito') {
     $conds[] = "accion = 'LOGIN_EXITO'";
+} elseif ($filtro === 'logout') {
+    $conds[] = "accion = 'LOGOUT'";
 }
 
 if ($q !== '') {
@@ -140,6 +142,7 @@ $qsFiltro = http_build_query([
         <a href="bitacora.php?filtro=todos" class="btn-filter <?= $filtro === 'todos' ? 'active' : '' ?>">Ver Todos</a>
         <a href="bitacora.php?filtro=criticos" class="btn-filter <?= $filtro === 'criticos' ? 'danger-active' : '' ?>">🚨 Alertas Críticas</a>
         <a href="bitacora.php?filtro=exito" class="btn-filter <?= $filtro === 'exito' ? 'active' : '' ?>">Solo Accesos Exitosos</a>
+        <a href="bitacora.php?filtro=logout" class="btn-filter <?= $filtro === 'logout' ? 'active' : '' ?>">Cierres de Sesión</a>
     </div>
 
     <div style="overflow-x: auto;">
@@ -147,7 +150,7 @@ $qsFiltro = http_build_query([
             <input type="hidden" name="filtro" value="<?= htmlspecialchars($filtro) ?>">
             <div style="flex:1;min-width:200px;">
                 <label style="display:block;font-size:11px;font-weight:700;color:#475569;text-transform:uppercase;margin-bottom:4px;">Usuario / Correo / Detalle</label>
-                <input type="text" name="q" value="<?= htmlspecialchars($q) ?>" placeholder="Ej. luis@..., BLOQUEO" style="width:100%;padding:7px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:13px;">
+                <input type="text" name="q" value="<?= htmlspecialchars($q) ?>" placeholder="" style="width:100%;padding:7px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:13px;">
             </div>
             <div>
                 <label style="display:block;font-size:11px;font-weight:700;color:#475569;text-transform:uppercase;margin-bottom:4px;">Desde</label>
