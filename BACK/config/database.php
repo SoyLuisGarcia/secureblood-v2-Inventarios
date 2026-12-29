@@ -16,9 +16,7 @@ define('ENCRYPTION_KEY', 'SecureBlood_HIPAA_SecretKey_2026_AES256#');
 
 try {
     $conexion = new PDO(
-        "mysql:host=" . DB_HOST . ";
-try { $conexion->exec("SET time_zone = '-06:00'"); } catch (Throwable $e) {}
-port=" . DB_PORT . ";dbname=" . DB_NAME . ";charset=utf8mb4",
+        "mysql:host=" . DB_HOST . ";port=" . DB_PORT . ";dbname=" . DB_NAME . ";charset=utf8mb4",
         DB_USER,
         DB_PASS,
         [
@@ -27,6 +25,7 @@ port=" . DB_PORT . ";dbname=" . DB_NAME . ";charset=utf8mb4",
             PDO::ATTR_EMULATE_PREPARES => false
         ]
     );
+    try { $conexion->exec("SET time_zone = '-06:00'"); } catch (Throwable $e) {}
 } catch (PDOException $e) {
     // Registro seguro de error sin exponer detalles sensibles en pantalla
     error_log("Error de conexión a la base de datos: " . $e->getMessage());
