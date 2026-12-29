@@ -215,6 +215,21 @@ function sg_registrar_bitacora(PDO $db, $correo, $accion, $detalles, $usuario_id
     try {
         $ip = sg_obtener_ip_real();
         $st = $db->prepare("INSERT INTO bitacora_accesos (usuario_id, correo, rol, accion, ip_direccion, detalles) VALUES (?, ?, ?, ?, ?, ?)");
+                $ua = $_SERVER['HTTP_USER_AGENT'] ?? '';
+        if ($ua !== '' && strpos((string)$detalles, 'Navegador:') === false) {
+            $nav = 'Otro';
+            if (stripos($ua, 'Edg/') !== false) $nav = 'Edge';
+            elseif (stripos($ua, 'Chrome/') !== false) $nav = 'Chrome';
+            elseif (stripos($ua, 'Firefox/') !== false) $nav = 'Firefox';
+            elseif (stripos($ua, 'Safari/') !== false) $nav = 'Safari';
+            $os = 'Desconocido';
+            if (stripos($ua, 'Windows') !== false) $os = 'Windows';
+            elseif (stripos($ua, 'Android') !== false) $os = 'Android';
+            elseif (stripos($ua, 'iPhone') !== false || stripos($ua, 'iPad') !== false) $os = 'iOS';
+            elseif (stripos($ua, 'Mac OS') !== false) $os = 'macOS';
+            elseif (stripos($ua, 'Linux') !== false) $os = 'Linux';
+            $detalles = trim(($detalles ? $detalles . ' | ' : '') . "Navegador: $nav ($os)");
+        }
         $st->execute([$usuario_id, $correo, $rol, $accion, $ip, $detalles]);
     } catch (Throwable $e) {
         error_log('[BITACORA] Error al registrar: ' . $e->getMessage());

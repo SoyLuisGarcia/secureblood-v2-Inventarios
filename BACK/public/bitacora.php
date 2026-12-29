@@ -2,41 +2,97 @@
 require_once "../middleware/auth.php";
 require_once "../config/database.php";
 
-// 1. PROTECCIÓN ESTRICTA: SOLO ADMINISTRADORES
+// 1. PROTECCIÓN ESTRICTA: SOLO ADMIN / SUPERADMIN (SOLO LECTURA, INMUTABLE)
 $rolUser = strtolower(trim($_SESSION['user']['rol'] ?? ($_SESSION['user']['permiso'] ?? 'usuario')));
-if ($rolUser !== 'admin') {
+if (!in_array($rolUser, ['admin', 'superadmin'], true)) {
     header("Location: dashboard.php");
     exit;
 }
 
-$pageTitle = "Bitácora de Accesos";
-$pageSub   = "Registro de auditoría y seguridad del sistema";
-$active    = "bitacora";
-
-require_once __DIR__ . "/layout/header.php";
-
 // 2. RECIBIR PARÁMETROS DE FILTRADO Y RESALTADO (NOM-024)
-$filtro = $_GET['filtro'] ?? 'todos';
-$highlightId = $_GET['hl'] ?? 0;
+$filtro      = $_GET['filtro'] ?? 'todos';
+$q           = trim($_GET['q'] ?? '');
+$desde       = trim($_GET['desde'] ?? '');
+$hasta       = trim($_GET['hasta'] ?? '');
+$highlightId = (int)($_GET['hl'] ?? 0);
+$exportCsv   = ($_GET['export'] ?? '') === 'csv';
 
-$whereSql = "";
+$conds  = [];
+$params = [];
+
 if ($filtro === 'criticos') {
-    // Aislar eventos anómalos o bloqueos
-    $whereSql = "WHERE accion IN ('LOGIN_FALLIDO', 'BLOQUEO', 'RECUPERACION_PASS', 'IP_SOSPECHOSA')";
+    $conds[] = "accion IN ('LOGIN_FALLIDO', 'BLOQUEO', 'RECUPERACION_PASS', 'IP_SOSPECHOSA')";
 } elseif ($filtro === 'exito') {
-    $whereSql = "WHERE accion = 'LOGIN_EXITO'";
+    $conds[] = "accion = 'LOGIN_EXITO'";
 }
+
+if ($q !== '') {
+    $conds[] = "(correo LIKE ? OR accion LIKE ? OR detalles LIKE ?)";
+    $like = "%{$q}%";
+    $params[] = $like;
+    $params[] = $like;
+    $params[] = $like;
+}
+
+if ($desde !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $desde)) {
+    $conds[] = "fecha_hora >= ?";
+    $params[] = $desde . " 00:00:00";
+}
+
+if ($hasta !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $hasta)) {
+    $conds[] = "fecha_hora <= ?";
+    $params[] = $hasta . " 23:59:59";
+}
+
+$whereSql = $conds ? ("WHERE " . implode(" AND ", $conds)) : "";
+$limitSql = $exportCsv ? "LIMIT 5000" : "LIMIT 100";
 
 // 3. CONSULTAR LA BITÁCORA CON FILTROS
 try {
-    // Asegúrate de que la tabla bitacora_accesos tiene una columna 'id' primaria
-    $stmt = $conexion->prepare("SELECT * FROM bitacora_accesos $whereSql ORDER BY fecha_hora DESC LIMIT 100");
-    $stmt->execute();
+    $stmt = $conexion->prepare("SELECT * FROM bitacora_accesos $whereSql ORDER BY fecha_hora DESC $limitSql");
+    $stmt->execute($params);
     $registros = $stmt->fetchAll(PDO::FETCH_ASSOC);
 } catch (Throwable $e) {
     $registros = [];
     $errorDB = true;
 }
+
+// 4. EXPORTAR CSV (ANTES DE IMPRIMIR HEADER HTML)
+if ($exportCsv && empty($errorDB)) {
+    header('Content-Type: text/csv; charset=utf-8');
+    header('Content-Disposition: attachment; filename="bitacora_atr_' . date('Y-m-d_His') . '.csv"');
+    $out = fopen('php://output', 'w');
+    // BOM UTF-8 para que Excel abra acentos correctamente
+    fwrite($out, "\xEF\xBB\xBF");
+    fputcsv($out, ['ID', 'Fecha y Hora', 'Usuario ID', 'Correo', 'Rol', 'Direccion IP', 'Accion', 'Detalles']);
+    foreach ($registros as $r) {
+        fputcsv($out, [
+            $r['id'] ?? '',
+            $r['fecha_hora'] ?? '',
+            $r['usuario_id'] ?? '',
+            $r['correo'] ?? '',
+            $r['rol'] ?? '',
+            $r['ip_direccion'] ?? '',
+            $r['accion'] ?? '',
+            $r['detalles'] ?? '',
+        ]);
+    }
+    fclose($out);
+    exit;
+}
+
+$pageTitle = "Bitácora de Accesos";
+$pageSub   = "Registro de auditoría y seguridad del sistema (solo lectura)";
+$active    = "bitacora";
+
+require_once __DIR__ . "/layout/header.php";
+
+$qsFiltro = http_build_query([
+    'filtro' => $filtro,
+    'q'      => $q,
+    'desde'  => $desde,
+    'hasta'  => $hasta,
+]);
 ?>
 
 <style>
@@ -87,7 +143,24 @@ try {
     </div>
 
     <div style="overflow-x: auto;">
-        <table class="bit-table">
+                <form id="bitFilterForm" method="GET" action="bitacora.php" style="display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:14px 0 18px 0;padding:12px 14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;">
+            <input type="hidden" name="filtro" value="<?= htmlspecialchars($filtro) ?>">
+            <div style="flex:1;min-width:200px;">
+                <label style="display:block;font-size:11px;font-weight:700;color:#475569;text-transform:uppercase;margin-bottom:4px;">Usuario / Correo / Detalle</label>
+                <input type="text" name="q" value="<?= htmlspecialchars($q) ?>" placeholder="Ej. luis@..., BLOQUEO" style="width:100%;padding:7px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:13px;">
+            </div>
+            <div>
+                <label style="display:block;font-size:11px;font-weight:700;color:#475569;text-transform:uppercase;margin-bottom:4px;">Desde</label>
+                <input type="date" name="desde" value="<?= htmlspecialchars($desde) ?>" style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:13px;">
+            </div>
+            <div>
+                <label style="display:block;font-size:11px;font-weight:700;color:#475569;text-transform:uppercase;margin-bottom:4px;">Hasta</label>
+                <input type="date" name="hasta" value="<?= htmlspecialchars($hasta) ?>" style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:13px;">
+            </div>
+            <button type="submit" style="padding:8px 14px;border:0;border-radius:6px;background:#0e747e;color:#fff;font-weight:600;cursor:pointer;font-size:13px;">Filtrar</button>
+            <a href="bitacora.php" style="padding:8px 12px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;color:#475569;text-decoration:none;font-size:13px;">Limpiar</a>
+            <a href="bitacora.php?<?= htmlspecialchars($qsFiltro) ?>&export=csv" style="padding:8px 14px;border:0;border-radius:6px;background:#1e6b52;color:#fff;font-weight:600;text-decoration:none;font-size:13px;">Exportar CSV</a>
+        </form><table class="bit-table">
             <thead>
                 <tr>
                     <th>Fecha y Hora</th>
