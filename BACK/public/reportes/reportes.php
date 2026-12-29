@@ -14,7 +14,11 @@ $inc   = rep_obtener_incidencias_recepcion($db, $f);
 $export = trim((string)($_GET['export'] ?? ''));
 if ($export === 'csv_reporte') rep_exportar_csv($datos, $f, 'reporte');
 if ($export === 'csv_detalle') rep_exportar_csv($datos, $f, 'detalle');
-if ($export === 'pdf')         rep_exportar_pdf($datos, $inc, $f);
+if ($export === 'pdf' || ($_POST['export'] ?? '') === 'pdf') {
+    $chartImg = isset($_POST['chart_img']) ? (string)$_POST['chart_img'] : null;
+    $chartTitle = isset($_POST['chart_title']) ? trim((string)$_POST['chart_title']) : '';
+    rep_exportar_pdf($datos, $inc, $f, $chartImg, $chartTitle);
+}
 
 $traz = rep_obtener_trazabilidad_y_fefo($db, $f);
 
@@ -115,7 +119,7 @@ $qsBase = http_build_query([
       <div class="rp-fgroup">
         <a class="rp-btn rp-btn-dark" href="?<?= $qsBase ?>&export=pdf">Exportar PDF</a>
         <a class="rp-btn rp-btn-ok" href="?<?= $qsBase ?>&export=csv_reporte">CSV Reporte</a>
-        <a class="rp-btn rp-btn-out" href="?<?= $qsBase ?>&export=csv_detalle">CSV Detalle mensual</a>
+        <a class="rp-btn rp-btn-out" href="?<?= $qsBase ?>&export=csv_detalle">CSV Detalle por mes</a>
       </div>
     </form>
 

@@ -318,7 +318,7 @@ function rep_exportar_csv(array $datos, array $f, string$modo = 'reporte'): void
     exit;
 }
 
-function rep_exportar_pdf(array $datos, array $inc, array $f): void {
+function rep_exportar_pdf(array $datos, array $inc, array $f, ?string $chartImgBase64 = null, string $chartTitle = ''): void {
     $f['anio'] = $f['anio'] ?? date('Y');
     $f['temporada'] = $f['temporada'] ?? 'anual';
     $datos['incidencias'] = $datos['incidencias'] ?? $inc;
@@ -326,6 +326,7 @@ function rep_exportar_pdf(array $datos, array $inc, array $f): void {
     while (ob_get_level() > 0) {
         @ob_end_clean();
     }
+
     $enc = fn(string $s): string => iconv('UTF-8', 'ISO-8859-1//TRANSLIT//IGNORE', $s) ?: $s;
 
     $autoloadCandidates = [
@@ -347,8 +348,17 @@ function rep_exportar_pdf(array $datos, array $inc, array $f): void {
         $pdf->SetAutoPageBreak(false);
         $pdf->setSourceFile($plantilla);
         $tplIdx = $pdf->importPage(1);
-        $pdf->AddPage();
-        $pdf->useTemplate($tplIdx, 0, 0, 215.9, 279.4);
+
+        // Helper para agregar hoja con la plantilla ATR y limpiar el cuadro gris "DIAGNOSTIC CENTER"
+        $addAtRPage = function() use ($pdf, $tplIdx) {
+            $pdf->AddPage();
+            $pdf->useTemplate($tplIdx, 0, 0, 215.9, 279.4);
+            // Tapar únicamente la franja gris central de la marca de agua "DIAGNOSTIC CENTER"
+            $pdf->SetFillColor(255, 255, 255);
+            $pdf->Rect(0, 145, 215.9, 32, 'F');
+        };
+
+        $addAtRPage();
 
         $tealDark  = [14, 116, 126];   // #0E747E
         $tealMain  = [21, 158, 170];   // #159EAA
@@ -432,9 +442,8 @@ function rep_exportar_pdf(array $datos, array $inc, array $f): void {
         $pdf->SetDrawColor($border[0], $border[1], $border[2]);
         $fillRow = false;
         foreach (($datos['filas'] ?? []) as $r) {
-            if ($pdf->GetY() > 240) {
-                $pdf->AddPage();
-                $pdf->useTemplate($tplIdx, 0, 0, 215.9, 279.4);
+            if ($pdf->GetY() > 235) {
+                $addAtRPage();
                 $pdf->SetY(38);
                 $drawTableHeader();
                 $pdf->SetFont('Arial', '', 7);
@@ -474,11 +483,45 @@ function rep_exportar_pdf(array $datos, array $inc, array $f): void {
         $pdf->Cell($w[10], 6.5, (string)($t['stock_conectores'] ?? 0), 1, 0, 'R', true);
         $pdf->Cell($w[11], 6.5, number_format((float)($t['ratio_global'] ?? 0), 2), 1, 1, 'C', true);
 
-        $pdf->Ln(4);
+        $pdf->Ln(3);
         $pdf->SetX(14);
         $pdf->SetFont('Arial', 'I', 7);
         $pdf->SetTextColor(95, 115, 120);
         $pdf->Cell(187.9, 5, $enc('Documento generado automaticamente por SecureBlood / ATR. Meta de referencia Medios/Estudio: 1.00 - 1.20.'), 0, 1, 'C');
+
+        // Insertar gráfica personalizada si fue enviada (en hoja 1 si cabe, o en nueva hoja 2)
+        if ($chartImgBase64 && str_starts_with($chartImgBase64, 'data:image/png;base64,')) {
+            $rawPng = base64_decode(substr($chartImgBase64, strlen('data:image/png;base64,')));
+            if ($rawPng !== false) {
+                $tmpFile = tempnam(sys_get_temp_dir(), 'atr_chart_') . '.png';
+                file_put_contents($tmpFile, $rawPng);
+                $imgSize = @getimagesize($tmpFile);
+                if ($imgSize && $imgSize[0] > 0 && $imgSize[1] > 0) {
+                    $imgW = 165.0; // mm
+                    $imgH = ($imgSize[1] / $imgSize[0]) * $imgW;
+                    if ($imgH > 125.0) {
+                        $imgH = 125.0;
+                        $imgW = ($imgSize[0] / $imgSize[1]) * $imgH;
+                    }
+                    $yActual = $pdf->GetY() + 6;
+                    // Si no cabe con margen antes del pie de página (242 mm), abrir segunda hoja con plantilla
+                    if (($yActual + 10 + $imgH) > 242) {
+                        $addAtRPage();
+                        $yActual = 38;
+                    }
+                    $pdf->SetXY(14, $yActual);
+                    $pdf->SetFillColor($tealMain[0], $tealMain[1], $tealMain[2]);
+                    $pdf->SetTextColor(255, 255, 255);
+                    $pdf->SetFont('Arial', 'B', 8.5);
+                    $tituloGrafica = $chartTitle !== '' ? $chartTitle : 'GRAFICA PERSONALIZADA DEL REPORTE';
+                    $pdf->Cell(187.9, 6.5, $enc('  ' . strtoupper($tituloGrafica)), 0, 1, 'L', true);
+
+                    $xImg = 14 + ((187.9 - $imgW) / 2);
+                    $pdf->Image($tmpFile, $xImg, $yActual + 10, $imgW, $imgH, 'PNG');
+                }
+                @unlink($tmpFile);
+            }
+        }
 
         $pdf->Output('D', "reporte_ejecutivo_atr_{$f['anio']}_{$f['temporada']}.pdf");
         exit;
