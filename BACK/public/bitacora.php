@@ -61,25 +61,51 @@ try {
 
 // 4. EXPORTAR CSV (ANTES DE IMPRIMIR HEADER HTML)
 if ($exportCsv && empty($errorDB)) {
-    header('Content-Type: text/csv; charset=utf-8');
-    header('Content-Disposition: attachment; filename="bitacora_atr_' . date('Y-m-d_His') . '.csv"');
-    $out = fopen('php://output', 'w');
-    // BOM UTF-8 para que Excel abra acentos correctamente
-    fwrite($out, "\xEF\xBB\xBF");
-    fputcsv($out, ['ID', 'Fecha y Hora', 'Usuario ID', 'Correo', 'Rol', 'Direccion IP', 'Accion', 'Detalles']);
+    $filename = "bitacora_atr_" . date('Y-m-d_His') . ".xls";
+    header("Content-Type: application/vnd.ms-excel; charset=utf-8");
+    header("Content-Disposition: attachment; filename=\"$filename\"");
+    header("Pragma: no-cache");
+    header("Expires: 0");
+
+    echo "\xEF\xBB\xBF";
+    echo "<html><head><meta charset='UTF-8'></head><body>";
+    echo "<table border='1' cellspacing='0' cellpadding='6' style='border-collapse:collapse; font-family:Calibri,Arial,sans-serif; font-size:11pt;'>";
+    echo "<tr><th colspan='9' style='background:#0f172a; color:#ffffff; font-size:13pt; padding:10px; text-align:left;'>SecureBlood — Bitácora de Auditoría y Accesos</th></tr>";
+    echo "<tr><td colspan='9' style='background:#f1f5f9; color:#334155; font-size:10pt;'>Generado el: " . date('d/m/Y H:i:s') . " (Hora de México) | Registros exportados: " . count($registros) . "</td></tr>";
+    echo "<tr style='background:#0e747e; color:#ffffff; font-weight:bold; text-align:center;'>";
+    echo "<th>ID</th>";
+    echo "<th style='width:105px;'>Fecha</th>";
+    echo "<th style='width:95px;'>Hora</th>";
+    echo "<th>Usuario ID</th>";
+    echo "<th style='width:220px;'>Correo</th>";
+    echo "<th>Rol</th>";
+    echo "<th style='width:130px;'>Dirección IP</th>";
+    echo "<th style='width:170px;'>Acción</th>";
+    echo "<th style='width:380px;'>Detalles</th>";
+    echo "</tr>";
+
+    $i = 0;
     foreach ($registros as $r) {
-        fputcsv($out, [
-            $r['id'] ?? '',
-            $r['fecha_hora'] ?? '',
-            $r['usuario_id'] ?? '',
-            $r['correo'] ?? '',
-            $r['rol'] ?? '',
-            $r['ip_direccion'] ?? '',
-            $r['accion'] ?? '',
-            $r['detalles'] ?? '',
-        ]);
+        $bg = ($i % 2 === 0) ? '#ffffff' : '#f8fafc';
+        $ts = strtotime((string)($r['fecha_hora'] ?? ''));
+        $fecha = $ts ? date('d/m/Y', $ts) : ($r['fecha_hora'] ?? '');
+        $hora  = $ts ? date('H:i:s', $ts) : '';
+        $det = str_replace(['ContraseÃ±a', 'sesiÃ³n', 'dÃas'], ['Contraseña', 'sesión', 'días'], (string)($r['detalles'] ?? ''));
+
+        echo "<tr style='background:$bg;'>";
+        echo "<td style='text-align:center;'>" . htmlspecialchars((string)($r['id'] ?? '')) . "</td>";
+        echo "<td style='text-align:center; mso-number-format:\"@\";'>" . htmlspecialchars($fecha) . "</td>";
+        echo "<td style='text-align:center; mso-number-format:\"@\";'>" . htmlspecialchars($hora) . "</td>";
+        echo "<td style='text-align:center;'>" . htmlspecialchars((string)($r['usuario_id'] ?? '')) . "</td>";
+        echo "<td>" . htmlspecialchars((string)($r['correo'] ?? '')) . "</td>";
+        echo "<td style='text-align:center;'>" . htmlspecialchars(strtoupper((string)($r['rol'] ?? ''))) . "</td>";
+        echo "<td style='text-align:center; mso-number-format:\"@\";'>" . htmlspecialchars((string)($r['ip_direccion'] ?? '')) . "</td>";
+        echo "<td style='text-align:center; font-weight:bold;'>" . htmlspecialchars((string)($r['accion'] ?? '')) . "</td>";
+        echo "<td>" . htmlspecialchars($det) . "</td>";
+        echo "</tr>";
+        $i++;
     }
-    fclose($out);
+    echo "</table></body></html>";
     exit;
 }
 
@@ -163,7 +189,7 @@ $qsFiltro = http_build_query([
             <button type="submit" style="padding:8px 14px;border:0;border-radius:6px;background:#0e747e;color:#fff;font-weight:600;cursor:pointer;font-size:13px;">Filtrar</button>
             <a href="bitacora.php" style="padding:8px 12px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;color:#475569;text-decoration:none;font-size:13px;">Limpiar</a>
             <a href="bitacora.php?<?= htmlspecialchars($qsFiltro) ?>&export=csv" style="padding:8px 14px;border:0;border-radius:6px;background:#1e6b52;color:#fff;font-weight:600;text-decoration:none;font-size:13px;">Exportar Excel</a>
-            <button type="button" onclick="window.print()" class="btn-export" style="background:#dc2626; margin-left:6px;">Exportar PDF</button>
+            <a href="bitacora_pdf.php?<?= htmlspecialchars($qsFiltro) ?>" target="_blank" style="padding:8px 14px;border:0;border-radius:6px;background:#dc2626;color:#fff;font-weight:600;text-decoration:none;font-size:13px;margin-left:6px;">Exportar PDF</a>
         </form><table class="bit-table">
             <thead>
                 <tr>
