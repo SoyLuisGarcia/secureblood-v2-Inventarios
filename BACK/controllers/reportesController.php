@@ -283,7 +283,8 @@ function rep_obtener_incidencias_recepcion(PDO $db, array$f): array {
 }
 
 function rep_exportar_csv(array $datos, array $f, string$modo = 'reporte'): void {
-    $nombre = "reporte_atr_{$modo}_{$f['anio']}_{$f['temporada']}.csv";
+    $etiqueta = ($modo === 'detalle') ? 'detalle_mensual' : 'resumen';
+    $nombre = "reporte_atr_{$etiqueta}_{$f['anio']}_{$f['temporada']}.csv";
     header('Content-Type: text/csv; charset=UTF-8');
     header('Content-Disposition: attachment; filename="' . $nombre . '"');
     $out = fopen('php://output', 'w');
@@ -552,4 +553,126 @@ function rep_aplicar_scope_rol(array $f): array {
         $f['scope_fijo'] = false;
     }
     return $f;
+}
+
+
+function rep_exportar_xlsx(array $datos, array $f, string $modo = 'resumen', ?string $chartImgBase64 = null, string $chartTitle = ''): void {
+    $f['anio'] = $f['anio'] ?? date('Y');
+    $f['temporada'] = $f['temporada'] ?? 'anual';
+
+    while (ob_get_level() > 0) {
+        @ob_end_clean();
+    }
+
+    $autoloadCandidates = [
+        dirname(__DIR__, 2) . '/vendor/autoload.php',
+        dirname(__DIR__) . '/vendor/autoload.php',
+    ];
+    foreach ($autoloadCandidates as $auto) {
+        if (file_exists($auto)) {
+            require_once $auto;
+            break;
+        }
+    }
+
+    if (!class_exists('\PhpOffice\PhpSpreadsheet\Spreadsheet')) {
+        rep_exportar_csv($datos, $f, $modo);
+        return;
+    }
+
+    $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+    $sheet = $spreadsheet->getActiveSheet();
+    $sheet->setTitle($modo === 'detalle' ? 'Detalle Mensual' : 'Resumen Ejecutivo');
+
+    $etiqueta = ($modo === 'detalle') ? 'detalle_mensual' : 'resumen';
+    $filename = "reporte_atr_{$etiqueta}_{$f['anio']}_{$f['temporada']}.xlsx";
+
+    // Encabezado institucional
+    $sheet->setCellValue('A1', 'REPORTE ATR - ' . strtoupper(str_replace('_', ' ', $etiqueta)));
+    $sheet->setCellValue('A2', 'Periodo: ' . $f['anio'] . ' - ' . strtoupper((string)$f['temporada']));
+    $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(13)->getColor()->setARGB('FF0E747E');
+    $sheet->getStyle('A2')->getFont()->setItalic(true)->setSize(10);
+
+    $row = 4;
+    if ($modo === 'detalle') {
+        $headers = ['Mes', 'Medios', 'Gadolinio', 'Conectores', 'Jeringas', 'Estudios', 'Estudios MR'];
+        $sheet->fromArray($headers, null, "A{$row}");
+        $sheet->getStyle("A{$row}:G{$row}")->getFont()->setBold(true)->getColor()->setARGB('FFFFFFFF');
+        $sheet->getStyle("A{$row}:G{$row}")->getFill()->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)->getStartColor()->setARGB('FF159EAA');
+        $row++;
+        $mesesLbl = ['', 'Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+        foreach (($datos['mensual'] ?? []) as $m) {
+            $mNum = (int)($m['mes'] ?? 0);
+            $sheet->fromArray([
+                $mesesLbl[$mNum] ?? (string)$mNum,
+                (int)($m['medios'] ?? 0),
+                (int)($m['gadolinio'] ?? 0),
+                (int)($m['conectores'] ?? 0),
+                (int)($m['jeringas'] ?? 0),
+                (int)($m['estudios'] ?? 0),
+                (int)($m['estudios_mr'] ?? 0),
+            ], null, "A{$row}");
+            $row++;
+        }
+    } else {
+        $headers = ['ID', 'Hospital', 'Medios', 'Gadolinio', 'Conectores', 'Jeringas', 'Estudios', 'MR', 'Stk Medios', 'Stk Gadol.', 'Stk Conect.', 'Ratio'];
+        $sheet->fromArray($headers, null, "A{$row}");
+        $sheet->getStyle("A{$row}:L{$row}")->getFont()->setBold(true)->getColor()->setARGB('FFFFFFFF');
+        $sheet->getStyle("A{$row}:L{$row}")->getFill()->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)->getStartColor()->setARGB('FF159EAA');
+        $row++;
+        foreach (($datos['filas'] ?? []) as $r) {
+            $sheet->fromArray([
+                (int)($r['id'] ?? 0),
+                (string)($r['nombre'] ?? ''),
+                (int)($r['medios'] ?? 0),
+                (int)($r['gadolinio'] ?? 0),
+                (int)($r['conectores'] ?? 0),
+                (int)($r['jeringas'] ?? 0),
+                (int)($r['estudios'] ?? 0),
+                (int)($r['estudios_mr'] ?? 0),
+                (int)($r['stock_medios'] ?? 0),
+                (int)($r['stock_gadolinio'] ?? 0),
+                (int)($r['stock_conectores'] ?? 0),
+                ($r['ratio'] ?? null) === null ? 'S/R' : round((float)$r['ratio'], 2),
+            ], null, "A{$row}");
+            $row++;
+        }
+    }
+
+    foreach (range('A', 'L') as $col) {
+        $sheet->getColumnDimension($col)->setAutoSize(true);
+    }
+
+    // Incrustar gráfica PNG si fue enviada
+    $tmpFile = null;
+    if ($chartImgBase64 && str_starts_with($chartImgBase64, 'data:image/png;base64,')) {
+        $rawPng = base64_decode(substr($chartImgBase64, strlen('data:image/png;base64,')));
+        if ($rawPng !== false) {
+            $tmpFile = tempnam(sys_get_temp_dir(), 'atr_xlsx_') . '.png';
+            file_put_contents($tmpFile, $rawPng);
+            $row += 2;
+            if ($chartTitle !== '') {
+                $sheet->setCellValue("A{$row}", $chartTitle);
+                $sheet->getStyle("A{$row}")->getFont()->setBold(true)->setSize(11)->getColor()->setARGB('FF0E747E');
+                $row++;
+            }
+            $drawing = new \PhpOffice\PhpSpreadsheet\Worksheet\Drawing();
+            $drawing->setName('Grafica ATR');
+            $drawing->setPath($tmpFile);
+            $drawing->setCoordinates("A{$row}");
+            $drawing->setHeight(320);
+            $drawing->setWorksheet($sheet);
+        }
+    }
+
+    header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    header('Content-Disposition: attachment; filename="' . $filename . '"');
+    header('Cache-Control: max-age=0');
+
+    $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
+    $writer->save('php://output');
+    if ($tmpFile && file_exists($tmpFile)) {
+        @unlink($tmpFile);
+    }
+    exit;
 }

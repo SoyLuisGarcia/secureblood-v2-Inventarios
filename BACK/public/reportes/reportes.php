@@ -14,7 +14,18 @@ $inc   = rep_obtener_incidencias_recepcion($db, $f);
 $export = trim((string)($_GET['export'] ?? ''));
 if ($export === 'csv_reporte') rep_exportar_csv($datos, $f, 'reporte');
 if ($export === 'csv_detalle') rep_exportar_csv($datos, $f, 'detalle');
-if ($export === 'pdf' || ($_POST['export'] ?? '') === 'pdf') {
+$postExport = $_POST['export'] ?? '';
+if ($export === 'xlsx_resumen' || $postExport === 'xlsx_resumen') {
+    $chartImg = isset($_POST['chart_img']) ? (string)$_POST['chart_img'] : null;
+    $chartTitle = isset($_POST['chart_title']) ? trim((string)$_POST['chart_title']) : '';
+    rep_exportar_xlsx($datos, $f, 'resumen', $chartImg, $chartTitle);
+}
+if ($export === 'xlsx_detalle' || $postExport === 'xlsx_detalle') {
+    $chartImg = isset($_POST['chart_img']) ? (string)$_POST['chart_img'] : null;
+    $chartTitle = isset($_POST['chart_title']) ? trim((string)$_POST['chart_title']) : '';
+    rep_exportar_xlsx($datos, $f, 'detalle', $chartImg, $chartTitle);
+}
+if ($export === 'pdf' || $postExport === 'pdf') {
     $chartImg = isset($_POST['chart_img']) ? (string)$_POST['chart_img'] : null;
     $chartTitle = isset($_POST['chart_title']) ? trim((string)$_POST['chart_title']) : '';
     rep_exportar_pdf($datos, $inc, $f, $chartImg, $chartTitle);
