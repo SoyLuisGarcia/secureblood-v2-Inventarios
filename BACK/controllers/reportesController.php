@@ -27,7 +27,8 @@ function rep_norm_concepto(string $nombre): ?string {
 
 function rep_obtener_filtros(array $src): array {
     $anioActual = (int)date('Y');$anio = isset($src['anio']) && (int)$src['anio'] > 2000 ? (int)$src['anio'] :$anioActual;
-    $temporada = trim((string)($src['temporada'] ?? 'anual')); // anual | q1 | q2 | q3 | q4 | verano | cierre$unidadId = isset($src['unidad_id']) ? (int)$src['unidad_id'] : 0;
+    $temporada = trim((string)($src['temporada'] ?? 'anual')); // anual | q1 | q2 | q3 | q4 | verano | cierre
+    $unidadId = isset($src['unidad_id']) ? (int)$src['unidad_id'] : 0;
     $tipoMov = trim((string)($src['tipo_mov'] ?? 'todos'));
     $tab = trim((string)($src['tab'] ?? 'ejecutivo'));
 
