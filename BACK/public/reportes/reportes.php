@@ -5,6 +5,7 @@ require_once __DIR__ . "/../../controllers/reportesController.php";
 
 $db = $conexion;
 $f = rep_obtener_filtros($_GET);
+$f = rep_aplicar_scope_rol($f);
 
 $datos = rep_obtener_datos_ejecutivo($db, $f);
 $inc   = rep_obtener_incidencias_recepcion($db, $f);
@@ -93,12 +94,21 @@ $qsBase = http_build_query([
         </div>
         <div class="rp-field">
           <label>Hospital / Unidad</label>
-          <select name="unidad_id">
-            <option value="0">Todas las unidades</option>
-            <?php foreach ($datos['unidades_lista'] as $u): ?>
-              <option value="<?= (int)$u['id'] ?>" <?= $f['unidad_id']===(int)$u['id']?'selected':'' ?>><?= e($u['nombre']) ?></option>
-            <?php endforeach; ?>
-          </select>
+          <?php if (!empty($f['scope_fijo'])): ?>
+            <input type="hidden" name="unidad_id" value="<?= (int)$f['unidad_id'] ?>">
+            <select disabled>
+              <?php foreach ($datos['unidades_lista'] as $u): if ((int)$u['id'] !== (int)$f['unidad_id']) continue; ?>
+                <option selected><?= e($u['nombre']) ?></option>
+              <?php endforeach; ?>
+            </select>
+          <?php else: ?>
+            <select name="unidad_id">
+              <option value="0">Todas las unidades</option>
+              <?php foreach ($datos['unidades_lista'] as $u): ?>
+                <option value="<?= (int)$u['id'] ?>" <?= $f['unidad_id']===(int)$u['id']?'selected':'' ?>><?= e($u['nombre']) ?></option>
+              <?php endforeach; ?>
+            </select>
+          <?php endif; ?>
         </div>
         <button type="submit" class="rp-btn rp-btn-prim">Aplicar filtros</button>
       </div>
@@ -217,7 +227,7 @@ $qsBase = http_build_query([
               <td><?= e($c['insumo']) ?></td>
               <td><?= e($c['numero_lote']) ?></td>
               <td><?= e($c['fecha_caducidad']) ?></td>
-              <td><span class="rp-badge <?= (int)$c['dias_restantes']<=30?'rp-b-err':'rp-b-warn' ?>"><?= (int)$c['dias_restantes'] ?> d</span></td>
+              <td><span class="rp-badge <?= (int)$c['dias_restantes']<=30?'rp-b-err':'rp-b-warn' ?>"><?= (int)$c['dias_restantes'] < 0 ? 'Vencido (' . (int)$c['dias_restantes'] . ' d)' : (int)$c['dias_restantes'] . ' d' ?></span></td>
               <td><?= number_format((float)$c['stock_lote']) ?></td>
             </tr>
           <?php endforeach; endif; ?>
