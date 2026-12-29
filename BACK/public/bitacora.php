@@ -25,7 +25,7 @@ if ($filtro === 'criticos') {
 } elseif ($filtro === 'exito') {
     $conds[] = "accion = 'LOGIN_EXITO'";
 } elseif ($filtro === 'logout') {
-    $conds[] = "accion = 'LOGOUT'";
+    $conds[] = "accion IN ('LOGOUT', 'CERRAR_SESION', 'CIERRE_INACTIVIDAD_HIPAA')";
 }
 
 if ($q !== '') {
