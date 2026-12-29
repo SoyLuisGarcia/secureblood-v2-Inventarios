@@ -318,49 +318,170 @@ function rep_exportar_csv(array $datos, array $f, string$modo = 'reporte'): void
     exit;
 }
 
-function rep_exportar_pdf(array $datos, array$inc, array $f): void {$fpdfPath = __DIR__ . '/../fpdf/fpdf.php';
-    if (!file_exists($fpdfPath)) {
-        header('Content-Type: text/plain; charset=UTF-8');
-        echo "No se encontro BACK/fpdf/fpdf.php";
+function rep_exportar_pdf(array $datos, array $f): void {
+    $enc = fn(string $s): string => iconv('UTF-8', 'ISO-8859-1//TRANSLIT//IGNORE', $s) ?: $s;
+
+    $autoloadCandidates = [
+        dirname(__DIR__, 2) . '/vendor/autoload.php',
+        dirname(__DIR__) . '/vendor/autoload.php',
+    ];
+    foreach ($autoloadCandidates as $auto) {
+        if (file_exists($auto)) {
+            require_once $auto;
+            break;
+        }
+    }
+
+    $plantilla = dirname(__DIR__) . '/public/plantilla/FORMATO ATR.pdf';
+    $usarFpdi = class_exists('\setasign\Fpdi\Fpdi') && file_exists($plantilla);
+
+    if ($usarFpdi) {
+        $pdf = new \setasign\Fpdi\Fpdi('P', 'mm', 'Letter');
+        $pdf->SetAutoPageBreak(false);
+        $pdf->setSourceFile($plantilla);
+        $tplIdx = $pdf->importPage(1);
+        $pdf->AddPage();
+        $pdf->useTemplate($tplIdx, 0, 0, 215.9, 279.4);
+
+        $tealDark  = [14, 116, 126];   // #0E747E
+        $tealMain  = [21, 158, 170];   // #159EAA
+        $tealLight = [232, 243, 244];  // #E8F3F4
+        $ink       = [24, 52, 58];     // #18343A
+        $border    = [206, 224, 227];
+
+        $pdf->SetXY(12, 34);
+        $pdf->SetFont('Arial', 'B', 11.5);
+        $pdf->SetTextColor($ink[0], $ink[1], $ink[2]);
+        $pdf->Cell(191.9, 6, $enc("REPORTE EJECUTIVO DE INVENTARIOS Y ESTUDIOS"), 0, 1, 'C');
+
+        $yMeta = 42;
+        $pdf->SetFillColor($tealMain[0], $tealMain[1], $tealMain[2]);
+        $pdf->SetTextColor(255, 255, 255);
+        $pdf->SetFont('Arial', 'B', 8.5);
+        $pdf->SetXY(14, $yMeta);
+        $pdf->Cell(34, 7, $enc('PERIODO:'), 0, 0, 'C', true);
+
+        $pdf->SetFillColor($tealLight[0], $tealLight[1], $tealLight[2]);
+        $pdf->SetTextColor($ink[0], $ink[1], $ink[2]);
+        $pdf->Cell(66, 7, $enc(strtoupper((string)$f['anio'] . ' - ' . (string)$f['temporada'])), 0, 0, 'C', true);
+
+        $pdf->SetFillColor($tealMain[0], $tealMain[1], $tealMain[2]);
+        $pdf->SetTextColor(255, 255, 255);
+        $pdf->Cell(30, 7, $enc('GENERADO:'), 0, 0, 'C', true);
+
+        $pdf->SetFillColor($tealLight[0], $tealLight[1], $tealLight[2]);
+        $pdf->SetTextColor($ink[0], $ink[1], $ink[2]);
+        $pdf->SetFont('Arial', '', 8);
+        $pdf->Cell(57.9, 7, $enc(date('Y-m-d H:i')), 0, 1, 'C', true);
+
+        $t = $datos['totales'] ?? [];
+        $kpis = [
+            ['CONSUMO MEDIOS', (string)($t['medios'] ?? 0)],
+            ['ESTUDIOS / MR', ($t['estudios'] ?? 0) . ' / ' . ($t['estudios_mr'] ?? 0)],
+            ['RATIO GLOBAL', number_format((float)($t['ratio_global'] ?? 0), 2)],
+            ['CUMPLIMIENTO', number_format((float)($datos['incidencias']['cumplimiento'] ?? 100), 1) . '%'],
+        ];
+        $yKpi = 53; $kw = 44.5; $gap = 3.3;
+        foreach ($kpis as $i => $k) {
+            $xk = 14 + $i * ($kw + $gap);
+            $pdf->SetDrawColor($border[0], $border[1], $border[2]);
+            $pdf->SetFillColor(255, 255, 255);
+            $pdf->Rect($xk, $yKpi, $kw, 14, 'DF');
+            $pdf->SetXY($xk, $yKpi + 2);
+            $pdf->SetFont('Arial', 'B', 6.5);
+            $pdf->SetTextColor($tealDark[0], $tealDark[1], $tealDark[2]);
+            $pdf->Cell($kw, 4, $enc($k[0]), 0, 1, 'C');
+            $pdf->SetX($xk);
+            $pdf->SetFont('Arial', 'B', 11);
+            $pdf->SetTextColor($ink[0], $ink[1], $ink[2]);
+            $pdf->Cell($kw, 6, $enc($k[1]), 0, 0, 'C');
+        }
+
+        $ySec = 71;
+        $pdf->SetXY(14, $ySec);
+        $pdf->SetFillColor($tealMain[0], $tealMain[1], $tealMain[2]);
+        $pdf->SetTextColor(255, 255, 255);
+        $pdf->SetFont('Arial', 'B', 8.5);
+        $pdf->Cell(187.9, 6.5, $enc('  RESUMEN POR UNIDAD HOSPITALARIA'), 0, 1, 'L', true);
+
+        $w = [8, 50.9, 13, 12, 13, 12, 13, 11, 13, 13, 13, 16];
+        $headers = ['ID', 'Hospital', 'Medios', 'Gadol.', 'Conect.', 'Jering.', 'Estud.', 'MR', 'Stk M', 'Stk G', 'Stk C', 'Ratio'];
+
+        $drawTableHeader = function() use ($pdf, $w, $headers, $tealDark, $enc) {
+            $pdf->SetX(14);
+            $pdf->SetFillColor($tealDark[0], $tealDark[1], $tealDark[2]);
+            $pdf->SetTextColor(255, 255, 255);
+            $pdf->SetFont('Arial', 'B', 7);
+            foreach ($headers as $i => $h) {
+                $pdf->Cell($w[$i], 6.5, $enc($h), 1, 0, $i === 1 ? 'L' : 'C', true);
+            }
+            $pdf->Ln();
+        };
+
+        $pdf->SetY($ySec + 6.5);
+        $drawTableHeader();
+
+        $pdf->SetFont('Arial', '', 7);
+        $pdf->SetDrawColor($border[0], $border[1], $border[2]);
+        $fillRow = false;
+        foreach (($datos['filas'] ?? []) as $r) {
+            if ($pdf->GetY() > 240) {
+                $pdf->AddPage();
+                $pdf->useTemplate($tplIdx, 0, 0, 215.9, 279.4);
+                $pdf->SetY(38);
+                $drawTableHeader();
+                $pdf->SetFont('Arial', '', 7);
+            }
+            $pdf->SetX(14);
+            $pdf->SetFillColor($fillRow ? 245 : 255, $fillRow ? 250 : 255, $fillRow ? 251 : 255);
+            $pdf->SetTextColor($ink[0], $ink[1], $ink[2]);
+            $pdf->Cell($w[0], 6, (string)($r['id'] ?? ''), 1, 0, 'C', true);
+            $pdf->Cell($w[1], 6, $enc(mb_strimwidth((string)($r['nombre'] ?? ''), 0, 32, '...', 'UTF-8')), 1, 0, 'L', true);
+            $pdf->Cell($w[2], 6, (string)($r['medios'] ?? 0), 1, 0, 'R', true);
+            $pdf->Cell($w[3], 6, (string)($r['gadolinio'] ?? 0), 1, 0, 'R', true);
+            $pdf->Cell($w[4], 6, (string)($r['conectores'] ?? 0), 1, 0, 'R', true);
+            $pdf->Cell($w[5], 6, (string)($r['jeringas'] ?? 0), 1, 0, 'R', true);
+            $pdf->Cell($w[6], 6, (string)($r['estudios'] ?? 0), 1, 0, 'R', true);
+            $pdf->Cell($w[7], 6, (string)($r['estudios_mr'] ?? 0), 1, 0, 'R', true);
+            $pdf->Cell($w[8], 6, (string)($r['stock_medios'] ?? 0), 1, 0, 'R', true);
+            $pdf->Cell($w[9], 6, (string)($r['stock_gadolinio'] ?? 0), 1, 0, 'R', true);
+            $pdf->Cell($w[10], 6, (string)($r['stock_conectores'] ?? 0), 1, 0, 'R', true);
+            $ratioStr = ($r['ratio'] ?? null) === null ? 'S/R' : number_format((float)$r['ratio'], 2);
+            $pdf->Cell($w[11], 6, $ratioStr, 1, 1, 'C', true);
+            $fillRow = !$fillRow;
+        }
+
+        $pdf->SetX(14);
+        $pdf->SetFillColor($tealLight[0], $tealLight[1], $tealLight[2]);
+        $pdf->SetTextColor($tealDark[0], $tealDark[1], $tealDark[2]);
+        $pdf->SetFont('Arial', 'B', 7.2);
+        $pdf->Cell($w[0] + $w[1], 6.5, $enc('TOTAL GENERAL'), 1, 0, 'L', true);
+        $pdf->Cell($w[2], 6.5, (string)($t['medios'] ?? 0), 1, 0, 'R', true);
+        $pdf->Cell($w[3], 6.5, (string)($t['gadolinio'] ?? 0), 1, 0, 'R', true);
+        $pdf->Cell($w[4], 6.5, (string)($t['conectores'] ?? 0), 1, 0, 'R', true);
+        $pdf->Cell($w[5], 6.5, (string)($t['jeringas'] ?? 0), 1, 0, 'R', true);
+        $pdf->Cell($w[6], 6.5, (string)($t['estudios'] ?? 0), 1, 0, 'R', true);
+        $pdf->Cell($w[7], 6.5, (string)($t['estudios_mr'] ?? 0), 1, 0, 'R', true);
+        $pdf->Cell($w[8], 6.5, (string)($t['stock_medios'] ?? 0), 1, 0, 'R', true);
+        $pdf->Cell($w[9], 6.5, (string)($t['stock_gadolinio'] ?? 0), 1, 0, 'R', true);
+        $pdf->Cell($w[10], 6.5, (string)($t['stock_conectores'] ?? 0), 1, 0, 'R', true);
+        $pdf->Cell($w[11], 6.5, number_format((float)($t['ratio_global'] ?? 0), 2), 1, 1, 'C', true);
+
+        $pdf->Ln(4);
+        $pdf->SetX(14);
+        $pdf->SetFont('Arial', 'I', 7);
+        $pdf->SetTextColor(95, 115, 120);
+        $pdf->Cell(187.9, 5, $enc('Documento generado automaticamente por SecureBlood / ATR. Meta de referencia Medios/Estudio: 1.00 - 1.20.'), 0, 1, 'C');
+
+        $pdf->Output('D', "reporte_ejecutivo_atr_{$f['anio']}_{$f['temporada']}.pdf");
         exit;
     }
-    require_once $fpdfPath;
-    $enc = fn(string$s): string => iconv('UTF-8', 'ISO-8859-1//TRANSLIT', $s) ?:$s;
 
-    $pdf = new FPDF('L', 'mm', 'Letter');
-    $pdf->AddPage();$pdf->SetFont('Arial', 'B', 14);
-    $pdf->Cell(0, 8,$enc("REPORTE EJECUTIVO DE INVENTARIOS Y ESTUDIOS - {$f['anio']} (" . strtoupper($f['temporada']) . ")"), 0, 1, 'L');
-    $pdf->SetFont('Arial', '', 9);
-    $t =$datos['totales'];
-    $pdf->Cell(0, 6,$enc("Generado: " . date('Y-m-d H:i') . " | Ratio Global Medios/Estudio: {$t['ratio_global']} | Cumplimiento recepcion: {$inc['cumplimiento_pct']}%"), 0, 1, 'L');
-    $pdf->Ln(3);
-
-    $w = [10, 82, 18, 18, 18, 18, 18, 18, 15, 15, 15, 15];
-    $h = ['ID', 'Hospital', 'Medios', 'Gadol.', 'Conect.', 'Jering.', 'Estud.', 'MR', 'Stk M', 'Stk G', 'Stk C', 'Ratio'];$pdf->SetFillColor(15, 23, 42);
-    $pdf->SetTextColor(255, 255, 255);$pdf->SetFont('Arial', 'B', 7.5);
-    foreach ($h as $i =>$lbl) {
-        $pdf->Cell($w[$i], 7,$enc($lbl), 1, 0,$i === 1 ? 'L' : 'C', true);
-    }
-    $pdf->Ln();
-
-    $pdf->SetTextColor(15, 23, 42);$pdf->SetFont('Arial', '', 7.2);
-    foreach ($datos['filas'] as $fila) {$pdf->Cell($w[0], 6,$fila['id'], 1, 0, 'C');
-        $pdf->Cell($w[1], 6, $enc(mb_substr($fila['hospital'], 0, 44)), 1, 0, 'L');
-        $pdf->Cell($w[2], 6, $fila['medios'], 1, 0, 'R');$pdf->Cell($w[3], 6,$fila['gadolinio'], 1, 0, 'R');
-        $pdf->Cell($w[4], 6, $fila['conectores'], 1, 0, 'R');$pdf->Cell($w[5], 6,$fila['jeringas'], 1, 0, 'R');
-        $pdf->Cell($w[6], 6, $fila['estudios'], 1, 0, 'R');$pdf->Cell($w[7], 6,$fila['estudios_mr'], 1, 0, 'R');
-        $pdf->Cell($w[8], 6, $fila['stock_medios'], 1, 0, 'R');$pdf->Cell($w[9], 6,$fila['stock_gadolinio'], 1, 0, 'R');
-        $pdf->Cell($w[10], 6, $fila['stock_conectores'], 1, 0, 'R');$pdf->Cell($w[11], 6,$fila['ratio'] === null ? 'S/R' : number_format($fila['ratio'], 2), 1, 0, 'C');$pdf->Ln();
-    }
-
-    $pdf->SetFont('Arial', 'B', 7.5);$pdf->SetFillColor(241, 245, 249);
-    $pdf->Cell($w[0] + $w[1], 7,$enc('TOTAL GENERAL'), 1, 0, 'R', true);
-    $pdf->Cell($w[2], 7, $t['medios'], 1, 0, 'R', true);$pdf->Cell($w[3], 7,$t['gadolinio'], 1, 0, 'R', true);
-    $pdf->Cell($w[4], 7, $t['conectores'], 1, 0, 'R', true);$pdf->Cell($w[5], 7,$t['jeringas'], 1, 0, 'R', true);
-    $pdf->Cell($w[6], 7, $t['estudios'], 1, 0, 'R', true);$pdf->Cell($w[7], 7,$t['estudios_mr'], 1, 0, 'R', true);
-    $pdf->Cell($w[8], 7, $t['stock_medios'], 1, 0, 'R', true);$pdf->Cell($w[9], 7,$t['stock_gadolinio'], 1, 0, 'R', true);
-    $pdf->Cell($w[10], 7, $t['stock_conectores'], 1, 0, 'R', true);$pdf->Cell($w[11], 7, number_format($t['ratio_global'], 2), 1, 0, 'C', true);
-
+    require_once dirname(__DIR__) . '/fpdf/fpdf.php';
+    $pdf = new \FPDF('L', 'mm', 'A4');
+    $pdf->AddPage();
+    $pdf->SetFont('Arial', 'B', 13);
+    $pdf->Cell(0, 8, $enc("REPORTE EJECUTIVO DE INVENTARIOS Y ESTUDIOS - {$f['anio']} (" . strtoupper($f['temporada']) . ")"), 0, 1);
     $pdf->Output('D', "reporte_ejecutivo_atr_{$f['anio']}_{$f['temporada']}.pdf");
     exit;
 }
