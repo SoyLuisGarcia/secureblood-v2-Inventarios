@@ -189,7 +189,7 @@ $qsFiltro = http_build_query([
             <button type="submit" style="padding:8px 14px;border:0;border-radius:6px;background:#0e747e;color:#fff;font-weight:600;cursor:pointer;font-size:13px;">Filtrar</button>
             <a href="bitacora.php" style="padding:8px 12px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;color:#475569;text-decoration:none;font-size:13px;">Limpiar</a>
             <a href="bitacora.php?<?= htmlspecialchars($qsFiltro) ?>&export=csv" style="padding:8px 14px;border:0;border-radius:6px;background:#1e6b52;color:#fff;font-weight:600;text-decoration:none;font-size:13px;">Exportar Excel</a>
-            <a href="bitacora_pdf.php?<?= htmlspecialchars($qsFiltro) ?>" target="_blank" style="padding:8px 14px;border:0;border-radius:6px;background:#dc2626;color:#fff;font-weight:600;text-decoration:none;font-size:13px;margin-left:6px;">Exportar PDF</a>
+            <a href="bitacora_visor_pdf.php?<?= htmlspecialchars($qsFiltro) ?>" target="_blank" style="padding:8px 14px;border:0;border-radius:6px;background:#dc2626;color:#fff;font-weight:600;text-decoration:none;font-size:13px;margin-left:6px;">Exportar PDF</a>
         </form><table class="bit-table">
             <thead>
                 <tr>

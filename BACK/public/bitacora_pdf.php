@@ -1,10 +1,11 @@
 <?php
+declare(strict_types=1);
+
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
-require_once __DIR__ . '/../config/database.php';
-require_once __DIR__ . '/../fpdf/fpdf.php';
+require_once dirname(__DIR__) . '/config/database.php';
 
 if (empty($_SESSION['user'])) {
     header('Location: login.php');
@@ -17,10 +18,22 @@ if (!in_array($rolSesion, ['admin', 'superadmin'], true)) {
     exit('Acceso denegado');
 }
 
-$filtro = trim($_GET['filtro'] ?? 'todos');
-$q      = trim($_GET['q'] ?? '');
-$desde  = trim($_GET['desde'] ?? '');
-$hasta  = trim($_GET['hasta'] ?? '');
+$autoloadCandidates = [
+    dirname(__DIR__, 2) . '/vendor/autoload.php',
+    dirname(__DIR__) . '/vendor/autoload.php',
+];
+foreach ($autoloadCandidates as $auto) {
+    if (file_exists($auto)) {
+        require_once $auto;
+        break;
+    }
+}
+
+$filtro   = trim($_GET['filtro'] ?? 'todos');
+$q        = trim($_GET['q'] ?? '');
+$desde    = trim($_GET['desde'] ?? '');
+$hasta    = trim($_GET['hasta'] ?? '');
+$download = (($_GET['download'] ?? '') === '1');
 
 $conds  = [];
 $params = [];
@@ -52,176 +65,134 @@ $stmt = $conexion->prepare("SELECT * FROM bitacora_accesos $whereSql ORDER BY fe
 $stmt->execute($params);
 $registros = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-// Contadores para las tarjetas KPI estilo reporte ATR
-$kpiTotal = count($registros);
-$kpiExito = 0;
-$kpiLogout = 0;
-$kpiCritico = 0;
-foreach ($registros as $r) {
-    $acc = (string)($r['accion'] ?? '');
-    if ($acc === 'LOGIN_EXITO') $kpiExito++;
-    elseif (in_array($acc, ['LOGOUT', 'CERRAR_SESION', 'CIERRE_INACTIVIDAD_HIPAA'], true)) $kpiLogout++;
-    elseif (in_array($acc, ['LOGIN_FALLIDO', 'BLOQUEO', 'RECUPERACION_PASS', 'IP_SOSPECHOSA'], true)) $kpiCritico++;
+$enc = fn(string $s): string => iconv('UTF-8', 'ISO-8859-1//TRANSLIT//IGNORE',
+    str_replace(['ContraseÃ±a', 'sesiÃ³n', 'dÃas'], ['Contraseña', 'sesión', 'días'], $s)
+) ?: $s;
+
+// Paleta institucional exacta de reportesController.php
+$tealDark  = [14, 116, 126];   // #0E747E
+$tealMain  = [21, 158, 170];   // #159EAA
+$tealLight = [232, 243, 244];  // #E8F3F4
+$ink       = [24, 52, 58];     // #18343A
+$border    = [206, 224, 227];
+
+$plantilla = __DIR__ . '/plantilla/FORMATO ATR.pdf';
+$usarFpdi  = class_exists('\setasign\Fpdi\Fpdi') && file_exists($plantilla);
+
+if ($usarFpdi) {
+    $pdf = new \setasign\Fpdi\Fpdi('P', 'mm', 'Letter');
+    $pdf->SetAutoPageBreak(false);
+    $pdf->setSourceFile($plantilla);
+    $tplIdx = $pdf->importPage(1);
+
+    $addAtRPage = function() use ($pdf, $tplIdx) {
+        $pdf->AddPage();
+        $pdf->useTemplate($tplIdx, 0, 0, 215.9, 279.4);
+        // Tapar únicamente la franja gris central de la marca de agua "DIAGNOSTIC CENTER"
+        $pdf->SetFillColor(255, 255, 255);
+        $pdf->Rect(0, 145, 215.9, 32, 'F');
+    };
+} else {
+    require_once dirname(__DIR__) . '/fpdf/fpdf.php';
+    $pdf = new \FPDF('P', 'mm', 'Letter');
+    $pdf->SetAutoPageBreak(false);
+    $addAtRPage = function() use ($pdf) {
+        $pdf->AddPage();
+    };
 }
 
-function pdf_txt($s) {
-    $s = str_replace(['ContraseÃ±a', 'sesiÃ³n', 'dÃas'], ['Contraseña', 'sesión', 'días'], (string)$s);
-    return iconv('UTF-8', 'ISO-8859-1//TRANSLIT//IGNORE', $s);
-}
+$drawTableHeader = function() use ($pdf, $enc, $tealDark, $tealMain, $border) {
+    $pdf->SetX(12);
+    $pdf->SetFillColor($tealDark[0], $tealDark[1], $tealDark[2]);
+    $pdf->SetTextColor(255, 255, 255);
+    $pdf->SetFont('Arial', 'B', 7.5);
+    $pdf->Cell(191.9, 6, $enc('  REGISTROS DE AUDITORÍA DEL SISTEMA'), 0, 1, 'L', true);
 
-class BitacoraATRPDF extends FPDF {
-    public $filtroLabel = 'TODOS';
-    public $generadoEl  = '';
-    public $generadoPor = '';
-    public $logoPath    = '';
+    $pdf->SetX(12);
+    $pdf->SetFillColor($tealMain[0], $tealMain[1], $tealMain[2]);
+    $pdf->SetDrawColor($border[0], $border[1], $border[2]);
+    $pdf->SetFont('Arial', 'B', 6.8);
+    $pdf->Cell(8, 6, 'ID', 1, 0, 'C', true);
+    $pdf->Cell(16, 6, 'Fecha', 1, 0, 'C', true);
+    $pdf->Cell(13, 6, 'Hora', 1, 0, 'C', true);
+    $pdf->Cell(38, 6, 'Correo', 1, 0, 'L', true);
+    $pdf->Cell(13, 6, 'Rol', 1, 0, 'C', true);
+    $pdf->Cell(22, 6, $enc('Dirección IP'), 1, 0, 'C', true);
+    $pdf->Cell(27, 6, $enc('Acción'), 1, 0, 'C', true);
+    $pdf->Cell(54.9, 6, 'Detalles', 1, 1, 'L', true);
+};
 
-    function Header() {
-        // Logo ATR (imagen si existe, o texto institucional con los colores ATR)
-        if ($this->logoPath && file_exists($this->logoPath)) {
-            $this->Image($this->logoPath, 10, 8, 42);
-        } else {
-            $this->SetXY(10, 9);
-            $this->SetFont('Arial', 'B', 22);
-            $this->SetTextColor(14, 116, 126);
-            $this->Cell(35, 8, 'ATR', 0, 1, 'L');
-            $this->SetX(10);
-            $this->SetFont('Arial', 'B', 7);
-            $this->SetTextColor(100, 116, 139);
-            $this->Cell(42, 4, 'DIAGNOSTIC CENTER', 0, 1, 'L');
-        }
+$addAtRPage();
 
-        // Título centrado
-        $this->SetXY(10, 22);
-        $this->SetFont('Arial', 'B', 11.5);
-        $this->SetTextColor(15, 23, 42);
-        $this->Cell(277, 7, pdf_txt('REPORTE DE BITÁCORA DE AUDITORÍA Y ACCESOS'), 0, 1, 'C');
-        $this->Ln(2);
+// Título y metadatos con las mismas coordenadas de reportesController.php
+$pdf->SetXY(12, 34);
+$pdf->SetFont('Arial', 'B', 11.5);
+$pdf->SetTextColor($ink[0], $ink[1], $ink[2]);
+$pdf->Cell(191.9, 6, $enc("REPORTE DE BITÁCORA DE AUDITORÍA Y ACCESOS"), 0, 1, 'C');
 
-        // Franja de metadatos estilo ATR (FILTRO | valor | GENERADO | valor)
-        $this->SetFillColor(14, 116, 126);
-        $this->SetTextColor(255, 255, 255);
-        $this->SetFont('Arial', 'B', 8);
-        $this->Cell(34, 7, 'FILTRO:', 0, 0, 'C', true);
-        $this->SetFillColor(248, 250, 252);
-        $this->SetTextColor(30, 41, 59);
-        $this->SetFont('Arial', '', 8);
-        $this->Cell(104, 7, pdf_txt('  ' . strtoupper($this->filtroLabel)), 0, 0, 'L', true);
+$yMeta = 42;
+$pdf->SetXY(12, $yMeta);
+$pdf->SetFillColor($tealMain[0], $tealMain[1], $tealMain[2]);
+$pdf->SetTextColor(255, 255, 255);
+$pdf->SetFont('Arial', 'B', 7.5);
+$pdf->Cell(24, 6, 'FILTRO:', 0, 0, 'C', true);
 
-        $this->SetFillColor(14, 116, 126);
-        $this->SetTextColor(255, 255, 255);
-        $this->SetFont('Arial', 'B', 8);
-        $this->Cell(34, 7, 'GENERADO:', 0, 0, 'C', true);
-        $this->SetFillColor(248, 250, 252);
-        $this->SetTextColor(30, 41, 59);
-        $this->SetFont('Arial', '', 8);
-        $this->Cell(105, 7, pdf_txt('  ' . $this->generadoEl . '  |  ' . $this->generadoPor), 0, 1, 'L', true);
-        $this->Ln(3);
+$pdf->SetFillColor(248, 250, 252);
+$pdf->SetTextColor($ink[0], $ink[1], $ink[2]);
+$pdf->SetFont('Arial', '', 7.5);
+$pdf->Cell(60, 6, $enc('  ' . strtoupper($filtro ?: 'TODOS') . ' (' . count($registros) . ' reg.)'), 0, 0, 'L', true);
 
-        // Si es página 2+, repetir solo el encabezado de tabla
-        if ($this->PageNo() > 1) {
-            $this->renderTableHeader();
-        }
-    }
+$pdf->SetFillColor($tealMain[0], $tealMain[1], $tealMain[2]);
+$pdf->SetTextColor(255, 255, 255);
+$pdf->SetFont('Arial', 'B', 7.5);
+$pdf->Cell(24, 6, 'GENERADO:', 0, 0, 'C', true);
 
-    function renderTableHeader() {
-        $this->SetFillColor(14, 116, 126);
-        $this->SetTextColor(255, 255, 255);
-        $this->SetFont('Arial', 'B', 8);
-        $this->Cell(277, 7, pdf_txt('  REGISTROS DE AUDITORÍA DEL SISTEMA'), 0, 1, 'L', true);
+$pdf->SetFillColor(248, 250, 252);
+$pdf->SetTextColor($ink[0], $ink[1], $ink[2]);
+$pdf->SetFont('Arial', '', 7);
+$generado = date('Y-m-d H:i') . ' | ' . ($_SESSION['user']['correo'] ?? 'admin');
+$pdf->Cell(83.9, 6, $enc('  ' . $generado), 0, 1, 'L', true);
 
-        $this->SetFillColor(13, 148, 136);
-        $this->SetDrawColor(203, 213, 225);
-        $this->Cell(12, 7, 'ID', 1, 0, 'C', true);
-        $this->Cell(22, 7, 'Fecha', 1, 0, 'C', true);
-        $this->Cell(18, 7, 'Hora', 1, 0, 'C', true);
-        $this->Cell(50, 7, 'Correo', 1, 0, 'L', true);
-        $this->Cell(20, 7, 'Rol', 1, 0, 'C', true);
-        $this->Cell(28, 7, pdf_txt('Dirección IP'), 1, 0, 'C', true);
-        $this->Cell(37, 7, pdf_txt('Acción'), 1, 0, 'C', true);
-        $this->Cell(90, 7, 'Detalles', 1, 1, 'L', true);
-    }
+// Inicio de la tabla
+$pdf->SetY(52);
+$drawTableHeader();
 
-    function Footer() {
-        $this->SetY(-12);
-        $this->SetFont('Arial', 'I', 7.5);
-        $this->SetTextColor(100, 116, 139);
-        $this->Cell(0, 8, pdf_txt('Documento generado automáticamente por SecureBlood / ATR. Registro de auditoría inmutable (solo lectura). | Página ' . $this->PageNo() . ' de {nb}'), 0, 0, 'C');
-    }
-}
-
-$pdf = new BitacoraATRPDF('L', 'mm', 'A4');
-$pdf->AliasNbPages();
-$pdf->filtroLabel = $filtro ?: 'TODOS';
-$pdf->generadoEl  = date('Y-m-d H:i:s');
-$pdf->generadoPor = $_SESSION['user']['correo'] ?? 'Administrador';
-
-// Detectar logo si existe en BACK/public/img o similar
-foreach ([
-    __DIR__ . '/img/logo_atr.png',
-    __DIR__ . '/img/atr_logo.png',
-    __DIR__ . '/assets/logo_atr.png',
-    __DIR__ . '/plantilla/logo_atr.png',
-] as $cand) {
-    if (file_exists($cand)) { $pdf->logoPath = $cand; break; }
-}
-
-$pdf->SetAutoPageBreak(true, 15);
-$pdf->AddPage();
-
-// 4 tarjetas KPI (igual que en el reporte ejecutivo ATR)
-$kpis = [
-    ['TOTAL EVENTOS', $kpiTotal],
-    ['ACCESOS EXITOSOS', $kpiExito],
-    ['CIERRES DE SESIÓN', $kpiLogout],
-    ['ALERTAS CRÍTICAS', $kpiCritico],
-];
-$cardW = 66;
-$gap = 4.3;
-$x = 10;
-$y = $pdf->GetY();
-$pdf->SetDrawColor(203, 213, 225);
-foreach ($kpis as $k) {
-    $pdf->SetFillColor(255, 255, 255);
-    $pdf->Rect($x, $y, $cardW, 15, 'DF');
-    $pdf->SetXY($x, $y + 2);
-    $pdf->SetFont('Arial', 'B', 7);
-    $pdf->SetTextColor(100, 116, 139);
-    $pdf->Cell($cardW, 4, pdf_txt($k[0]), 0, 1, 'C');
-    $pdf->SetX($x);
-    $pdf->SetFont('Arial', 'B', 13);
-    $pdf->SetTextColor(15, 23, 42);
-    $pdf->Cell($cardW, 7, (string)$k[1], 0, 1, 'C');
-    $x += $cardW + $gap;
-}
-$pdf->SetY($y + 19);
-
-// Encabezado y filas de la tabla
-$pdf->renderTableHeader();
-$pdf->SetFont('Arial', '', 7.8);
-$pdf->SetDrawColor(203, 213, 225);
-
+$pdf->SetFont('Arial', '', 6.3);
+$pdf->SetDrawColor($border[0], $border[1], $border[2]);
+$yMax = 258;
 $i = 0;
+
 foreach ($registros as $r) {
+    if ($pdf->GetY() > $yMax) {
+        $addAtRPage();
+        $pdf->SetXY(12, 34);
+        $drawTableHeader();
+        $pdf->SetFont('Arial', '', 6.3);
+        $pdf->SetDrawColor($border[0], $border[1], $border[2]);
+    }
+
     $fill = ($i % 2 === 1);
     $pdf->SetFillColor($fill ? 248 : 255, $fill ? 250 : 255, $fill ? 252 : 255);
-    $pdf->SetTextColor(30, 41, 59);
+    $pdf->SetTextColor($ink[0], $ink[1], $ink[2]);
 
-    $ts = strtotime((string)($r['fecha_hora'] ?? ''));
+    $ts    = strtotime((string)($r['fecha_hora'] ?? ''));
     $fecha = $ts ? date('d/m/Y', $ts) : '';
     $hora  = $ts ? date('H:i:s', $ts) : '';
-    $det   = mb_strimwidth((string)($r['detalles'] ?? ''), 0, 62, '...', 'UTF-8');
+    $det   = mb_strimwidth((string)($r['detalles'] ?? ''), 0, 46, '...', 'UTF-8');
 
-    $pdf->Cell(12, 6.5, pdf_txt($r['id'] ?? ''), 1, 0, 'C', true);
-    $pdf->Cell(22, 6.5, pdf_txt($fecha), 1, 0, 'C', true);
-    $pdf->Cell(18, 6.5, pdf_txt($hora), 1, 0, 'C', true);
-    $pdf->Cell(50, 6.5, pdf_txt($r['correo'] ?? ''), 1, 0, 'L', true);
-    $pdf->Cell(20, 6.5, pdf_txt(strtoupper((string)($r['rol'] ?? ''))), 1, 0, 'C', true);
-    $pdf->Cell(28, 6.5, pdf_txt($r['ip_direccion'] ?? ''), 1, 0, 'C', true);
-    $pdf->Cell(37, 6.5, pdf_txt($r['accion'] ?? ''), 1, 0, 'C', true);
-    $pdf->Cell(90, 6.5, pdf_txt($det), 1, 1, 'L', true);
+    $pdf->SetX(12);
+    $pdf->Cell(8, 5.5, $enc((string)($r['id'] ?? '')), 1, 0, 'C', true);
+    $pdf->Cell(16, 5.5, $enc($fecha), 1, 0, 'C', true);
+    $pdf->Cell(13, 5.5, $enc($hora), 1, 0, 'C', true);
+    $pdf->Cell(38, 5.5, $enc(mb_strimwidth((string)($r['correo'] ?? ''), 0, 28, '...', 'UTF-8')), 1, 0, 'L', true);
+    $pdf->Cell(13, 5.5, $enc(strtoupper((string)($r['rol'] ?? ''))), 1, 0, 'C', true);
+    $pdf->Cell(22, 5.5, $enc((string)($r['ip_direccion'] ?? '')), 1, 0, 'C', true);
+    $pdf->Cell(27, 5.5, $enc((string)($r['accion'] ?? '')), 1, 0, 'C', true);
+    $pdf->Cell(54.9, 5.5, $enc($det), 1, 1, 'L', true);
     $i++;
 }
 
-// 'I' = Inline: abre primero la vista previa en el navegador para verlo antes de descargarlo
-$pdf->Output('I', 'bitacora_atr_' . date('Y-m-d_His') . '.pdf');
+$filename = 'bitacora_atr_' . date('Y-m-d_His') . '.pdf';
+$mode = $download ? 'D' : 'I';
+$pdf->Output($mode, $filename);
 exit;
