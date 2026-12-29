@@ -318,7 +318,14 @@ function rep_exportar_csv(array $datos, array $f, string$modo = 'reporte'): void
     exit;
 }
 
-function rep_exportar_pdf(array $datos, array $f): void {
+function rep_exportar_pdf(array $datos, array $inc, array $f): void {
+    $f['anio'] = $f['anio'] ?? date('Y');
+    $f['temporada'] = $f['temporada'] ?? 'anual';
+    $datos['incidencias'] = $datos['incidencias'] ?? $inc;
+
+    while (ob_get_level() > 0) {
+        @ob_end_clean();
+    }
     $enc = fn(string $s): string => iconv('UTF-8', 'ISO-8859-1//TRANSLIT//IGNORE', $s) ?: $s;
 
     $autoloadCandidates = [
