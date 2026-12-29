@@ -128,9 +128,9 @@ $qsBase = http_build_query([
         <button type="submit" class="rp-btn rp-btn-prim">Aplicar filtros</button>
       </div>
       <div class="rp-fgroup">
-        <a class="rp-btn rp-btn-dark" href="?<?= $qsBase ?>&export=pdf">Exportar PDF</a>
-        <a class="rp-btn rp-btn-ok" href="?<?= $qsBase ?>&export=csv_reporte">CSV Reporte</a>
-        <a class="rp-btn rp-btn-out" href="?<?= $qsBase ?>&export=csv_detalle">CSV Detalle por mes</a>
+        <a class="rp-btn rp-btn-dark" href="#" onclick="submitExportWithChart('pdf'); return false;">Exportar PDF</a>
+        <a class="rp-btn rp-btn-ok" href="#" onclick="submitExportWithChart('xlsx_resumen'); return false;">Excel Reporte</a>
+        <a class="rp-btn rp-btn-out" href="#" onclick="submitExportWithChart('xlsx_detalle'); return false;">Excel Detalle por mes</a>
       </div>
     </form>
 
@@ -349,5 +349,142 @@ if (document.getElementById('chInc')) {
     options: { responsive: true, plugins: { title: { display: true, text: 'Cumplimiento de recepciones' } } }
   });
 }
+</script>
+<div id="customChartBuilder" style="margin:24px 0;padding:18px;border:1px solid #d5e6e8;border-radius:10px;background:#fff;">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:14px;">
+    <div>
+      <h3 style="margin:0;color:#0e747e;font-size:16px;">Constructor de gráfica personalizada</h3>
+      <small style="color:#5c767b;">Elige el tipo de gráfica y los datos. Al darle a <b>Exportar PDF</b>, <b>Excel Reporte</b> o <b>Excel Detalle por mes</b> (arriba o aquí), esta gráfica se incluirá automáticamente en el archivo.</small>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+      <select id="ccType" style="padding:6px 10px;border:1px solid #c5dce0;border-radius:6px;">
+        <option value="pie">Pastel</option>
+        <option value="doughnut">Dona</option>
+        <option value="bar">Barras</option>
+        <option value="line">Línea</option>
+      </select>
+      <select id="ccMetric" style="padding:6px 10px;border:1px solid #c5dce0;border-radius:6px;">
+        <option value="medios">Medios de contraste</option>
+        <option value="gadolinio">Gadolinio</option>
+        <option value="conectores">Conectores</option>
+        <option value="jeringas">Jeringas</option>
+        <option value="estudios">Estudios</option>
+        <option value="estudios_mr">Estudios MR</option>
+        <option value="stock_medios">Stock actual (Medios)</option>
+      </select>
+      <select id="ccGroup" style="padding:6px 10px;border:1px solid #c5dce0;border-radius:6px;">
+        <option value="hospital">Por Hospital</option>
+        <option value="mes">Por Mes</option>
+      </select>
+      <button type="button" id="ccDownloadPng" style="padding:7px 12px;border:0;border-radius:6px;background:#e8f3f4;color:#0e747e;font-weight:600;cursor:pointer;">Descargar PNG</button>
+      <button type="button" id="ccExportPdf" style="padding:7px 12px;border:0;border-radius:6px;background:#159eaa;color:#fff;font-weight:600;cursor:pointer;">PDF con gráfica</button>
+      <button type="button" id="ccExportXlsxRes" style="padding:7px 12px;border:0;border-radius:6px;background:#0e747e;color:#fff;font-weight:600;cursor:pointer;">Excel Reporte</button>
+      <button type="button" id="ccExportXlsxDet" style="padding:7px 12px;border:0;border-radius:6px;background:#1e6b52;color:#fff;font-weight:600;cursor:pointer;">Excel Detalle por mes</button>
+    </div>
+  </div>
+  <div style="max-width:720px;margin:0 auto;position:relative;height:320px;">
+    <canvas id="ccCanvas"></canvas>
+  </div>
+  <form id="ccPdfForm" method="POST" action="" style="display:none;">
+    <input type="hidden" name="export" value="pdf">
+    <input type="hidden" name="chart_img" id="ccChartImg">
+    <input type="hidden" name="chart_title" id="ccChartTitle">
+  </form>
+</div>
+<script>
+(function(){
+  const filas = <?php echo json_encode(array_values($datos['filas'] ?? []), JSON_UNESCAPED_UNICODE); ?>;
+  const mensual = <?php echo json_encode(array_values($datos['mensual'] ?? []), JSON_UNESCAPED_UNICODE); ?>;
+  const mesesLbl = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+  const palette = ['#159eaa','#0e747e','#2b6cb0','#d97706','#059669','#7c3aed','#dc2626','#0891b2','#65a30d','#475569','#ec4899','#f59e0b'];
+
+  let customChart = null;
+  function getSeries() {
+    const metric = document.getElementById('ccMetric').value;
+    const group = document.getElementById('ccGroup').value;
+    const metricText = document.getElementById('ccMetric').selectedOptions[0].text;
+    const groupText = document.getElementById('ccGroup').selectedOptions[0].text;
+    let labels = [], values = [];
+    if (group === 'hospital') {
+      filas.forEach(r => {
+        const v = Number(r[metric] || 0);
+        if (v > 0 || document.getElementById('ccType').value === 'bar') {
+          labels.push(r.nombre || ('Unidad ' + r.id));
+          values.push(v);
+        }
+      });
+    } else {
+      for (let m = 1; m <= 12; m++) {
+        labels.push(mesesLbl[m-1]);
+        const found = mensual.find(x => Number(x.mes) === m);
+        values.push(found ? Number(found[metric] || 0) : 0);
+      }
+    }
+    return { labels, values, title: metricText + ' (' + groupText + ')' };
+  }
+
+  function renderCustom() {
+    const ctx = document.getElementById('ccCanvas');
+    if (!ctx || typeof Chart === 'undefined') return;
+    const type = document.getElementById('ccType').value;
+    const s = getSeries();
+    if (customChart) customChart.destroy();
+    const isPie = (type === 'pie' || type === 'doughnut');
+    customChart = new Chart(ctx, {
+      type: type,
+      data: {
+        labels: s.labels,
+        datasets: [{
+          label: s.title,
+          data: s.values,
+          backgroundColor: isPie ? palette.slice(0, Math.max(s.values.length, 1)) : '#159eaa',
+          borderColor: isPie ? '#ffffff' : '#0e747e',
+          borderWidth: 1.5,
+          tension: 0.25,
+          fill: false
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          title: { display: true, text: s.title, color: '#18343a', font: { size: 14, weight: 'bold' } },
+          legend: { position: isPie ? 'right' : 'top' }
+        }
+      }
+    });
+  }
+
+  window.submitExportWithChart = function(exportType) {
+    const form = document.getElementById('ccPdfForm');
+    if (!form) return;
+    form.querySelector('input[name="export"]').value = exportType;
+    if (customChart) {
+      const s = getSeries();
+      document.getElementById('ccChartImg').value = customChart.toBase64Image('image/png', 1);
+      document.getElementById('ccChartTitle').value = s.title;
+    }
+    form.submit();
+  };
+
+  ['ccType','ccMetric','ccGroup'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('change', renderCustom);
+  });
+
+  document.getElementById('ccDownloadPng')?.addEventListener('click', function(){
+    if (!customChart) return;
+    const a = document.createElement('a');
+    a.href = customChart.toBase64Image('image/png', 1);
+    a.download = 'grafica_atr.png';
+    a.click();
+  });
+
+  document.getElementById('ccExportPdf')?.addEventListener('click', () => window.submitExportWithChart('pdf'));
+  document.getElementById('ccExportXlsxRes')?.addEventListener('click', () => window.submitExportWithChart('xlsx_resumen'));
+  document.getElementById('ccExportXlsxDet')?.addEventListener('click', () => window.submitExportWithChart('xlsx_detalle'));
+
+  window.addEventListener('load', renderCustom);
+})();
 </script>
 <?php require_once __DIR__ . "/../layout/footer.php"; ?>
