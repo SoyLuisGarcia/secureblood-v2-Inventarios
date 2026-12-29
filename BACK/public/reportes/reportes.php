@@ -392,7 +392,7 @@ if (document.getElementById('chInc')) {
 <script>
 (function(){
   const filas = <?php echo json_encode(array_values($datos['filas'] ?? []), JSON_UNESCAPED_UNICODE); ?>;
-  const mensual = <?php echo json_encode(array_values($datos['mensual'] ?? []), JSON_UNESCAPED_UNICODE); ?>;
+  const mensualGlobal = <?php echo json_encode($datos['mensual_global'] ?? [], JSON_UNESCAPED_UNICODE); ?>;
   const mesesLbl = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
   const palette = ['#159eaa','#0e747e','#2b6cb0','#d97706','#059669','#7c3aed','#dc2626','#0891b2','#65a30d','#475569','#ec4899','#f59e0b'];
 
@@ -414,8 +414,8 @@ if (document.getElementById('chInc')) {
     } else {
       for (let m = 1; m <= 12; m++) {
         labels.push(mesesLbl[m-1]);
-        const found = mensual.find(x => Number(x.mes) === m);
-        values.push(found ? Number(found[metric] || 0) : 0);
+        const serie = mensualGlobal[metric] || {};
+        values.push(Number(serie[m] || serie[String(m)] || 0));
       }
     }
     return { labels, values, title: metricText + ' (' + groupText + ')' };

@@ -602,16 +602,16 @@ function rep_exportar_xlsx(array $datos, array $f, string $modo = 'resumen', ?st
         $sheet->getStyle("A{$row}:G{$row}")->getFill()->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)->getStartColor()->setARGB('FF159EAA');
         $row++;
         $mesesLbl = ['', 'Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
-        foreach (($datos['mensual'] ?? []) as $m) {
-            $mNum = (int)($m['mes'] ?? 0);
+        $mg = $datos['mensual_global'] ?? [];
+        for ($mNum = 1; $mNum <= 12; $mNum++) {
             $sheet->fromArray([
                 $mesesLbl[$mNum] ?? (string)$mNum,
-                (int)($m['medios'] ?? 0),
-                (int)($m['gadolinio'] ?? 0),
-                (int)($m['conectores'] ?? 0),
-                (int)($m['jeringas'] ?? 0),
-                (int)($m['estudios'] ?? 0),
-                (int)($m['estudios_mr'] ?? 0),
+                (int)($mg['medios'][$mNum] ?? 0),
+                (int)($mg['gadolinio'][$mNum] ?? 0),
+                (int)($mg['conectores'][$mNum] ?? 0),
+                (int)($mg['jeringas'][$mNum] ?? 0),
+                (int)($mg['estudios'][$mNum] ?? 0),
+                (int)($mg['estudios_mr'][$mNum] ?? 0),
             ], null, "A{$row}");
             $row++;
         }
