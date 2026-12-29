@@ -1,4 +1,5 @@
 <?php
+date_default_timezone_set('America/Mexico_City');
 /**
  * Configuracion de Base de Datos y Cifrado HIPAA Compliant
  * Plataforma SecureBlood
@@ -15,7 +16,9 @@ define('ENCRYPTION_KEY', 'SecureBlood_HIPAA_SecretKey_2026_AES256#');
 
 try {
     $conexion = new PDO(
-        "mysql:host=" . DB_HOST . ";port=" . DB_PORT . ";dbname=" . DB_NAME . ";charset=utf8mb4",
+        "mysql:host=" . DB_HOST . ";
+try { $conexion->exec("SET time_zone = '-06:00'"); } catch (Throwable $e) {}
+port=" . DB_PORT . ";dbname=" . DB_NAME . ";charset=utf8mb4",
         DB_USER,
         DB_PASS,
         [
