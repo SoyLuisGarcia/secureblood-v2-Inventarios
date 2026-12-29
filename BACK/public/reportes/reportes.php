@@ -128,9 +128,7 @@ $qsBase = http_build_query([
         <button type="submit" class="rp-btn rp-btn-prim">Aplicar filtros</button>
       </div>
       <div class="rp-fgroup">
-        <a class="rp-btn rp-btn-dark" href="#" onclick="submitExportWithChart('pdf'); return false;">Exportar PDF</a>
-        <a class="rp-btn rp-btn-ok" href="#" onclick="submitExportWithChart('xlsx_resumen'); return false;">Excel Reporte</a>
-        <a class="rp-btn rp-btn-out" href="#" onclick="submitExportWithChart('xlsx_detalle'); return false;">Excel Detalle por mes</a>
+
       </div>
     </form>
 

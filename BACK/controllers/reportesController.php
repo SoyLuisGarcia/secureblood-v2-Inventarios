@@ -576,8 +576,9 @@ function rep_exportar_xlsx(array $datos, array $f, string $modo = 'resumen', ?st
     }
 
     if (!class_exists('\PhpOffice\PhpSpreadsheet\Spreadsheet')) {
-        rep_exportar_csv($datos, $f, $modo);
-        return;
+        header('Content-Type: text/plain; charset=utf-8');
+        echo "ERROR: PhpSpreadsheet no esta instalado en este servidor. Ejecuta composer install en Railway.";
+        exit;
     }
 
     $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
@@ -658,9 +659,12 @@ function rep_exportar_xlsx(array $datos, array $f, string $modo = 'resumen', ?st
             }
             $drawing = new \PhpOffice\PhpSpreadsheet\Worksheet\Drawing();
             $drawing->setName('Grafica ATR');
+            $drawing->setDescription('Grafica generada por SecureBlood ATR');
             $drawing->setPath($tmpFile);
             $drawing->setCoordinates("A{$row}");
-            $drawing->setHeight(320);
+            $drawing->setWidthAndHeight(680, 360);
+            $drawing->setOffsetX(5);
+            $drawing->setOffsetY(5);
             $drawing->setWorksheet($sheet);
         }
     }
